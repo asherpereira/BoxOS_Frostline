@@ -1,0 +1,7 @@
+[Plymouth Theme]
+Name=Frostline
+Description=boxOS startup screen
+ModuleName=script
+[script]
+ImageDir=/usr/share/plymouth/themes/frostline
+ScriptFile=/usr/share/plymouth/themes/frostline/frostline.script

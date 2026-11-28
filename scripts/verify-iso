@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+set -euo pipefail
+image=${1:?Pass the path to the built Frostline ISO}
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+xorriso -indev "$image" -report_el_torito plain -end > "$work/boot" 2>&1
+grep -Eq 'El Torito boot img.*BIOS' "$work/boot"
+grep -Eq 'El Torito boot img.*UEFI' "$work/boot"
+xorriso -osirrox on -indev "$image" \
+    -extract /boot/grub/grub.cfg "$work/grub" \
+    -extract /autoinstall.yaml "$work/config.yaml" \
+    -extract /md5sum.txt "$work/md5sum.txt" \
+    -extract /frostline/boxos-frostline.deb "$work/shell.deb"
+grep -q 'Install boxOS Frostline' "$work/grub"
+/usr/bin/python3 - "$work" <<'PY'
+import hashlib
+import sys
+from pathlib import Path
+import yaml
+root = Path(sys.argv[1])
+conf = yaml.safe_load((root / "config.yaml").read_text())["autoinstall"]
+assert {"storage", "identity", "network"}.issubset(conf["interactive-sections"])
+assert "storage" not in conf and "identity" not in conf
+assert any("/usr/lib/boxos-frostline/configure-appliance" in cmd for cmd in conf["late-commands"])
+checksums = {name: checksum for checksum, name in
+             (line.split(maxsplit=1) for line in (root / "md5sum.txt").read_text().splitlines())}
+for path, name in (("grub", "./boot/grub/grub.cfg"), ("config.yaml", "./autoinstall.yaml"),
+                   ("shell.deb", "./frostline/boxos-frostline.deb")):
+    assert hashlib.md5((root / path).read_bytes()).hexdigest() == checksums[name]
+PY
+test "$(dpkg-deb -f "$work/shell.deb" Package)" = boxos-frostline
+dpkg-deb -x "$work/shell.deb" "$work/root"
+test -x "$work/root/usr/lib/boxos-frostline/configure-appliance"
+test -x "$work/root/usr/bin/boxos-home"
+test -f "$work/root/usr/share/xsessions/frostline.desktop"
+echo "Verified installer configuration, packaged session, checksums and BIOS/UEFI boot records."

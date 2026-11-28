@@ -1,0 +1,18 @@
+autoinstall:
+  version: 1
+  interactive-sections:
+    - locale
+    - keyboard
+    - network
+    - storage
+    - identity
+  refresh-installer:
+    update: false
+  apt:
+    fallback: abort
+  late-commands:
+    - install -m 644 /cdrom/frostline/boxos-frostline.deb /target/var/tmp/boxos-frostline.deb
+    - curtin in-target -- apt-get update
+    - curtin in-target -- env DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends install /var/tmp/boxos-frostline.deb
+    - curtin in-target -- /usr/lib/boxos-frostline/configure-appliance
+    - rm /target/var/tmp/boxos-frostline.deb

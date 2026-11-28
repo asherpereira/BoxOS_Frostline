@@ -1,0 +1,24 @@
+* { font-family: "Inter", "DejaVu Sans", sans-serif; }
+window, dialog, .base, viewport { background-color: #0b1420; color: #e6f3f7; }
+button { background-image: none; background-color: #192938; color: #d7e6eb;
+  border: 3px solid transparent; box-shadow: none; border-radius: 12px; padding: 8px 15px; font-size: 16px; }
+button:hover { background-color: #294052; }
+button:focus, entry:focus { border-color: #8ef5d7; color: white; outline-style: none; }
+button:disabled { opacity: .5; }
+.nav { background-color: transparent; color: #adc2cd; padding: 6px 10px; }
+.current { background-color: #233944; color: #c1ffe8; }
+.brand { font-size: 24px; font-weight: 800; color: #e3fff4; }
+.clock { font-size: 18px; font-weight: 600; }
+.avatar { font-size: 14px; background-color: #264b4c; border-radius: 18px; color: #c1ffeb; padding: 7px; }
+.hero-title { font-size: 48px; font-weight: 700; color: #f6ffff; }
+.hero-note { font-size: 18px; color: #c4d8de; }
+.eyebrow { font-size: 13px; font-weight: 700; color: #9ae9cd; }
+.primary { background-color: #bdeddc; color: #0c2823; font-weight: 700; }
+.primary:hover, .primary:focus { background-color: #d9fff0; color: #0a3025; border-color: #498b78; }
+.heading { font-size: 24px; font-weight: 700; }
+.dim { color: #adc3cb; font-size: 15px; }
+.tile { padding: 12px; }
+.tile-name { color: white; font-size: 23px; font-weight: 800; }
+.tile-type { color: #e1eaf1; font-size: 13px; }
+.panel { background-color: #12202d; border-radius: 18px; padding: 14px; }
+entry { background: #203342; color: white; border: 3px solid #36515a; border-radius: 10px; padding: 10px; font-size: 18px; }

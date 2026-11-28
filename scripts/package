@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+dest=${1:-"$root/dist/boxos-frostline.deb"}
+mkdir -p "$(dirname "$dest")"
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+lib="$stage/usr/lib/boxos-frostline"
+share="$stage/usr/share"
+install -Dm644 "$root/packaging/control" "$stage/DEBIAN/control"
+install -d "$lib" "$share/boxos-frostline"
+install -m644 "$root"/shell/*.py "$lib/"
+install -m644 "$root"/shell/{style.css,catalog.json} "$lib/"
+for script in configure-appliance session ensure-browser; do
+    install -m755 "$root/session/$script" "$lib/$script"
+done
+install -Dm755 "$root/session/boxos-home" "$stage/usr/bin/boxos-home"
+install -Dm644 "$root/session/openbox.xml" "$share/boxos-frostline/openbox.xml"
+install -Dm644 "$root/session/frostline.desktop" "$share/xsessions/frostline.desktop"
+install -Dm644 "$root/session/boxos-browser.service" "$stage/usr/lib/systemd/system/boxos-browser.service"
+for file in "$root"/session/plymouth/*; do
+    install -Dm644 "$file" "$share/plymouth/themes/frostline/$(basename "$file")"
+done
+dpkg-deb --root-owner-group --build "$stage" "$dest"

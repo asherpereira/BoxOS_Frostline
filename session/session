@@ -1,0 +1,10 @@
+#!/bin/sh
+export XDG_CURRENT_DESKTOP=Frostline
+xset s off
+xset -dpms 2>/dev/null || true
+openbox --config-file /usr/share/boxos-frostline/openbox.xml &
+wm=$!
+/usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 &
+agent=$!
+trap 'kill "$agent" "$wm" 2>/dev/null || true' EXIT
+boxos-home

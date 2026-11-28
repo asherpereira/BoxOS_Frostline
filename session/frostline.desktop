@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=boxOS Frostline
+Comment=TV home screen
+Exec=/usr/lib/boxos-frostline/session
+Type=Application
+DesktopNames=Frostline

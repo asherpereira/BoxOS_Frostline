@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+base_name=ubuntu-24.04.5-live-server-amd64.iso
+base_sha=97f3d7ffb032c3eb3b23d2c8be9cc76e60c2c1f2c0146ba5ba9fe01cafae0fd8
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/boxos-frostline"
+base=${1:-"$cache/$base_name"}
+out=${2:-"$root/dist/BoxOS-Frostline-0.1.0-amd64.iso"}
+dest=$(dirname "$out")
+mkdir -p "$dest"
+work=$(mktemp -d "$dest/.boxos-build.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+if [[ ! -f $base ]]; then
+    if [[ $# -gt 0 ]]; then echo "Ubuntu ISO missing: $base" >&2; exit 1; fi
+    mkdir -p "$cache"
+    curl -fL --retry 3 "https://releases.ubuntu.com/24.04.5/$base_name" -o "$work/upstream.iso"
+    printf '%s  %s\n' "$base_sha" "$work/upstream.iso" | sha256sum --check
+    mv "$work/upstream.iso" "$base"
+fi
+printf '%s  %s\n' "$base_sha" "$base" | sha256sum --check
+mkdir -p "$work/overlay"/{boot/grub,frostline}
+"$root/scripts/package" "$work/overlay/frostline/boxos-frostline.deb"
+cp "$root/installer/autoinstall.yaml" "$work/overlay/"
+xorriso -osirrox on -indev "$base" \
+    -extract /md5sum.txt "$work/md5.orig" \
+    -extract /boot/grub/grub.cfg "$work/grub.orig" \
+    -extract /boot/grub/loopback.cfg "$work/loopback.orig"
+sed -e 's/Try or Install Ubuntu Server/Install boxOS Frostline/' \
+    -e 's/Ubuntu Server with the HWE kernel/Install boxOS Frostline (newer hardware kernel)/' \
+    "$work/grub.orig" > "$work/overlay/boot/grub/grub.cfg"
+sed -e 's/Try or Install Ubuntu Server/Install boxOS Frostline/' \
+    -e 's/Ubuntu Server with the HWE kernel/Install boxOS Frostline (newer hardware kernel)/' \
+    "$work/loopback.orig" > "$work/overlay/boot/grub/loopback.cfg"
+# Ubuntu's media checker uses relative paths and MD5 internally. The final
+# downloadable image has a separate SHA-256 checksum.
+(
+    cd "$work/overlay"
+    awk '$2 != "./boot/grub/grub.cfg" && $2 != "./boot/grub/loopback.cfg"' ../md5.orig
+    md5sum ./boot/grub/{grub.cfg,loopback.cfg} ./autoinstall.yaml ./frostline/boxos-frostline.deb
+) > "$work/overlay/md5sum.txt"
+xorriso -indev "$base" -outdev "$work/frostline.iso" \
+    -map "$work/overlay" / -boot_image any replay -commit -end
+mv "$work/frostline.iso" "$out"
+(cd "$dest" && sha256sum "$(basename "$out")") > "$work/image.sha256"
+mv "$work/image.sha256" "$out.sha256"
+echo "Built $out"

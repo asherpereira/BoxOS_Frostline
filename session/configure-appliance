@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Run on an installed Ubuntu target, after installing the Debian package.
+set -euo pipefail
+[[ $(id -u) == 0 ]] || { echo 'Run as root.' >&2; exit 1; }
+. /etc/os-release
+[[ $ID == ubuntu && $VERSION_ID == 24.04 ]] || { echo 'Requires Ubuntu 24.04 LTS.' >&2; exit 1; }
+
+state=/var/lib/boxos-frostline
+install -d -m755 "$state"
+exec 9>"$state/configure.lock"
+flock 9
+if [[ ! -s $state/tv-account ]]; then
+    tv=boxos-tv
+    suffix=0
+    while getent passwd "$tv" >/dev/null; do
+        suffix=$((suffix + 1))
+        tv=boxos-tv-$suffix
+    done
+    # Reserve the name before creating it so interrupted runs can resume.
+    printf '%s\n' "$tv" > "$state/tv-account.tmp"
+    mv "$state/tv-account.tmp" "$state/tv-account"
+fi
+tv=$(cat "$state/tv-account")
+if ! id "$tv" >/dev/null 2>&1; then
+    useradd --create-home --shell /bin/bash --comment 'Frostline TV' "$tv"
+fi
+for group in audio video netdev bluetooth; do
+    if getent group "$group" >/dev/null; then usermod -aG "$group" "$tv"; fi
+done
+if getent group sudo | cut -d: -f4 | tr ',' '\n' | grep -Fxq "$tv"; then
+    echo "The TV account must be unprivileged." >&2
+    exit 1
+fi
+install -d /etc/lightdm/lightdm.conf.d /etc/default/grub.d
+cat > /etc/lightdm/lightdm.conf.d/60-boxos-frostline.conf <<LIGHTDM
+[Seat:*]
+greeter-session=lightdm-gtk-greeter
+autologin-user=$tv
+autologin-user-timeout=0
+autologin-session=frostline
+user-session=frostline
+LIGHTDM
+cat > /etc/default/grub.d/60-boxos-frostline.cfg <<'GRUB'
+GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT} quiet splash"
+GRUB
+# Keep the operator's static addresses and Wi-Fi credentials. Netplan merges
+# the renderer with the per-interface definitions written by the installer.
+printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > /etc/netplan/99-boxos-renderer.yaml
+chmod 600 /etc/netplan/99-boxos-renderer.yaml
+netplan generate
+printf '/usr/sbin/lightdm\n' > /etc/X11/default-display-manager
+systemctl enable NetworkManager bluetooth boxos-browser.service
+systemctl enable --force lightdm.service
+systemctl set-default graphical.target
+theme=/usr/share/plymouth/themes/frostline/frostline.plymouth
+update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth "$theme" 110
+update-alternatives --set default.plymouth "$theme"
+update-initramfs -u
+update-grub
