@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# The only writable disk passed to QEMU is a newly allocated temporary image.
+set -euo pipefail
+image=$(realpath "${1:?Pass a Frostline iso}")
+root=$(cd "$(dirname "$0")/../.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+logdir="${VM_LOG_DIR:-$root/dist/vm-logs}"
+mkdir -p "$work/seed" "$logdir"
+xorriso -osirrox on -indev "$image" \
+    -extract /casper/vmlinuz "$work/vmlinuz" -extract /casper/initrd "$work/initrd" \
+    -extract /autoinstall.yaml "$work/production.yaml"
+cp "$root/tests/vm/"first-boot-check{,.service} "$work/seed/"
+/usr/bin/python3 - "$work" <<'PY'
+import sys
+from pathlib import Path
+import yaml
+
+work = Path(sys.argv[1])
+cfg = yaml.safe_load((work / "production.yaml").read_text())
+ai = cfg["autoinstall"]
+del ai["interactive-sections"]
+ai["identity"] = {"realname": "VM verifier", "username": "vmadmin",
+                  "hostname": "frostline-test", "password": "!"}
+ai["storage"] = {"layout": {"name": "direct"}}
+ai["shutdown"] = "poweroff"
+ai["early-commands"] = ["mkdir -p /run/frostline-test", "mount -o ro LABEL=CIDATA /run/frostline-test"]
+ai["late-commands"] += [
+    "install -d /target/opt/frostline-test",
+    "cp /run/frostline-test/first-boot-check /target/opt/frostline-test/",
+    "cp /run/frostline-test/first-boot-check.service /target/etc/systemd/system/",
+    "curtin in-target -- systemctl enable first-boot-check.service",
+]
+(work / "seed/user-data").write_text("#cloud-config\n" + yaml.safe_dump(cfg))
+(work / "seed/meta-data").write_text("instance-id: frostline-install-test\n")
+PY
+xorriso -as mkisofs -quiet -V CIDATA -J -r -o "$work/seed.iso" "$work/seed"
+qemu-img create -q -f qcow2 "$work/guest.qcow2" 20G
+accel=tcg
+cpu=max
+if [[ -r /dev/kvm && -w /dev/kvm ]]; then accel=kvm; cpu=host; fi
+args=(-accel "$accel" -cpu "$cpu" -m 3072 -smp 2 -display none -no-reboot
+      -drive "if=virtio,format=qcow2,file=$work/guest.qcow2"
+      -nic user,model=virtio-net-pci)
+# Direct kernel boot supplies the test-only command line. The actual target
+# package and installer late commands still come from the release image.
+timeout 30m qemu-system-x86_64 "${args[@]}" \
+    -drive "file=$image,media=cdrom,readonly=on" \
+    -drive "file=$work/seed.iso,media=cdrom,readonly=on" \
+    -kernel "$work/vmlinuz" -initrd "$work/initrd" \
+    -append 'autoinstall ds=nocloud console=ttyS0,115200n8 ---' \
+    -serial "file:$logdir/install.log"
+timeout 9m qemu-system-x86_64 "${args[@]}" -boot c -serial "file:$logdir/first-boot.log"
+grep -Fa 'Frostline first boot passed' "$logdir/first-boot.log"

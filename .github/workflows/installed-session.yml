@@ -1,0 +1,33 @@
+name: Verify installed TV session
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tests/vm/**'
+      - '.github/workflows/installed-session.yml'
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare virtual machine tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xorriso dpkg-dev python3-yaml qemu-system-x86 qemu-utils seabios
+          if test -e /dev/kvm; then sudo setfacl -m "u:$USER:rw" /dev/kvm; fi
+      - name: Build the production image
+        run: scripts/build-iso
+      - name: Install on a disposable disk and check first login
+        run: tests/vm/install dist/BoxOS-Frostline-0.1.0-amd64.iso
+      - name: Preserve guest serial output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: installed-session-logs
+          path: dist/vm-logs
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,21 @@
+#!/bin/bash
+# Only copied into the disposable verification guest by tests/vm/install.
+set -eu
+account=$(cat /var/lib/boxos-frostline/tv-account)
+for ((attempt=0; attempt<180; attempt++)); do
+    if runuser -u "$account" -- env DISPLAY=:0 XAUTHORITY="/home/$account/.Xauthority" \
+            wmctrl -l 2>/dev/null | grep -Fq 'boxOS Frostline'; then
+        echo "Frostline first boot passed for $account" > /dev/ttyS0
+        systemctl --no-block poweroff
+        exit 0
+    fi
+    sleep 2
+done
+{
+    echo 'Frostline first boot failed'
+    systemctl status lightdm --no-pager || true
+    journalctl -b -u lightdm --no-pager | tail -35
+    tail -35 "/home/$account/.xsession-errors" || true
+} > /dev/ttyS0 2>&1
+systemctl --no-block poweroff
+exit 1

@@ -1,0 +1,8 @@
+[Unit]
+Description=Check the installed TV window in a disposable test VM
+After=display-manager.service
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/frostline-test/first-boot-check
+[Install]
+WantedBy=graphical.target
