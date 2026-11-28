@@ -8,9 +8,11 @@ Frostline turns a 64-bit Intel or AMD PC into a living-room TV box. It installs 
 
 ## Get the installer
 
-Open the [installer builds](https://github.com/asherpereira/BoxOS_Frostline/actions/workflows/installer.yml). Select a successful main-branch run and download **BoxOS-Frostline-amd64** under **Artifacts** while signed in to GitHub. Extract the ZIP to get the ISO, its matching SHA-256 file and the TV session Debian package. Actions retains artifacts for 14 days. A maintainer can use **Run workflow** to produce another copy from the selected branch.
+Download the [VM-tested Frostline 0.1.0 preview](https://github.com/asherpereira/BoxOS_Frostline/releases/tag/v0.1.0-preview.1) from **Releases**. Run the included Python downloader to assemble and verify the bootable ISO, or follow the manual instructions on the release page. The release download stays available after the build artifact expires.
 
-On Linux, verify the extracted image in its directory with `sha256sum -c BoxOS-Frostline-0.1.0-amd64.iso.sha256`. On macOS, use `shasum -a 256 -c BoxOS-Frostline-0.1.0-amd64.iso.sha256`. Each build emits its own checksum.
+For development snapshots, open the [installer builds](https://github.com/asherpereira/BoxOS_Frostline/actions/workflows/installer.yml) and download **BoxOS-Frostline-amd64** from a successful run while signed in. The ZIP includes the ISO, its SHA-256 file and the TV session Debian package. The build workflow retains these snapshots for 14 days.
+
+On Linux, verify the downloaded image in its directory with `sha256sum -c BoxOS-Frostline-0.1.0-amd64.iso.sha256`. On macOS, use `shasum -a 256 -c BoxOS-Frostline-0.1.0-amd64.iso.sha256`. Each build emits its own checksum.
 
 1. For the first test, create a VM with an empty virtual disk. A practical starting configuration is 2 vCPUs, 4 GiB RAM, 24 GiB disk and NAT Ethernet. Attach the ISO as its DVD. On an Apple Silicon Mac, choose **emulate x86_64** in UTM. Native ARM virtualization requires an arm64 build.
 2. On a PC, write the ISO as a disk image to a spare USB drive, then boot it. Writing the image replaces the USB contents. Select **Install boxOS Frostline** at the GRUB menu. The second entry uses Ubuntu's hardware enablement kernel.
