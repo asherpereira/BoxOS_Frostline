@@ -36,10 +36,9 @@ ai["late-commands"] += [
 PY
 xorriso -as mkisofs -quiet -V CIDATA -J -r -o "$work/seed.iso" "$work/seed"
 qemu-img create -q -f qcow2 "$work/guest.qcow2" 20G
-accel=tcg
-cpu=max
-if [[ -r /dev/kvm && -w /dev/kvm ]]; then accel=kvm; cpu=host; fi
-args=(-accel "$accel" -cpu "$cpu" -m 3072 -smp 2 -display none -no-reboot
+# Each boot opens /dev/kvm separately. Let QEMU fall back to software
+# emulation if it cannot initialize KVM on either invocation.
+args=(-machine accel=kvm:tcg -cpu max -m 3072 -smp 2 -display none -no-reboot
       -drive "if=virtio,format=qcow2,file=$work/guest.qcow2"
       -nic user,model=virtio-net-pci)
 # Direct kernel boot supplies the test-only command line. The actual target

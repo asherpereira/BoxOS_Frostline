@@ -105,6 +105,8 @@ Package upgrades replace the package-owned shell files. Running the normal packa
 
 The [installer build history](https://github.com/asherpereira/BoxOS_Frostline/actions/workflows/installer.yml) contains the downloadable ISO and checksum. The [installed-session verification history](https://github.com/asherpereira/BoxOS_Frostline/actions/workflows/installed-session.yml) contains the guest serial logs. A successful install test prints `Frostline first boot passed for <account>` after finding the shell window. Inspect `install.log` and `first-boot.log` to locate failures. The VM-only cloud-init seed copies the production late commands and supplies a disposable identity and disk layout. The seed and its test service are never included in the production ISO.
 
+The [first installed-session run](https://github.com/asherpereira/BoxOS_Frostline/actions/runs/46090070721) completed appliance provisioning and powered off the installer. The runner then lost access to KVM before QEMU could boot the installed disk. The verifier now tries hardware acceleration on each boot and falls back to software emulation if KVM cannot start. Changes to the VM verifier run this test on pull requests.
+
 ### Next milestones and acceptance criteria
 
 1. **Real-device installation.** Record PC model, GPU, firmware mode, output resolution and network link. Install on a spare drive, remove the USB, verify automatic TV login, open a service, return Home, and sign into the separate administrator console. Record time-to-Home and idle resident memory.
