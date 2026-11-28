@@ -59,7 +59,7 @@ Resume currently means returning to a **live window**. Cross-reboot playback pos
 
 ## Screen and input design
 
-Home uses a high-contrast header, a branded hero and a horizontally scrollable row of large service tiles. The artwork is local Cairo code. No remote image host controls the boot experience. GTK CSS owns colors, focus treatment and typography. The feature list is local editorial data; it currently links to a service rather than promising an available film. Discover groups the installed services. Search matches app names and categories. Settings delegates system configuration to existing Linux tools.
+Frostline Home takes its visual direction from Google TV. The top bar holds page navigation, Search, Settings, the clock and the TV account's quick settings shortcut. The full-width feature cycles on demand through three services, each with an original generated panorama bundled under `shell/art/`. Cairo crops the image to the screen and shades the text area. The featured action opens the service. Down moves to the horizontal app row. The three category shortcuts open Search with the corresponding catalog filter. GTK CSS supplies the focus ring and a larger type scale for full-HD displays. Discover groups the installed services and Settings opens the system configuration tools.
 
 | Control | Backend | Acceptance check |
 | --- | --- | --- |

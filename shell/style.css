@@ -1,24 +1,53 @@
-* { font-family: "Inter", "DejaVu Sans", sans-serif; }
-window, dialog, .base, viewport { background-color: #0b1420; color: #e6f3f7; }
-button { background-image: none; background-color: #192938; color: #d7e6eb;
-  border: 3px solid transparent; box-shadow: none; border-radius: 12px; padding: 8px 15px; font-size: 16px; }
-button:hover { background-color: #294052; }
-button:focus, entry:focus { border-color: #8ef5d7; color: white; outline-style: none; }
+* { font-family: "Roboto", "DejaVu Sans", sans-serif; }
+window, dialog, .base, viewport { background-color: #101116; color: #f5f5fa; }
+button {
+  background-image: none; background-color: #282a32; color: #f4f3f9;
+  border: 3px solid transparent; box-shadow: none; border-radius: 16px;
+  padding: 8px 16px; font-size: 17px; text-shadow: none;
+}
+button:hover { background-color: #3b3d47; }
+button:focus, entry:focus { border-color: #f5f7ff; outline-style: none; box-shadow: inset 0 0 0 2px #21273b; }
 button:disabled { opacity: .5; }
-.nav { background-color: transparent; color: #adc2cd; padding: 6px 10px; }
-.current { background-color: #233944; color: #c1ffe8; }
-.brand { font-size: 24px; font-weight: 800; color: #e3fff4; }
-.clock { font-size: 18px; font-weight: 600; }
-.avatar { font-size: 14px; background-color: #264b4c; border-radius: 18px; color: #c1ffeb; padding: 7px; }
-.hero-title { font-size: 48px; font-weight: 700; color: #f6ffff; }
-.hero-note { font-size: 18px; color: #c4d8de; }
-.eyebrow { font-size: 13px; font-weight: 700; color: #9ae9cd; }
-.primary { background-color: #bdeddc; color: #0c2823; font-weight: 700; }
-.primary:hover, .primary:focus { background-color: #d9fff0; color: #0a3025; border-color: #498b78; }
-.heading { font-size: 24px; font-weight: 700; }
-.dim { color: #adc3cb; font-size: 15px; }
-.tile { padding: 12px; }
-.tile-name { color: white; font-size: 23px; font-weight: 800; }
-.tile-type { color: #e1eaf1; font-size: 13px; }
-.panel { background-color: #12202d; border-radius: 18px; padding: 14px; }
-entry { background: #203342; color: white; border: 3px solid #36515a; border-radius: 10px; padding: 10px; font-size: 18px; }
+.nav { background-color: transparent; color: #babcc7; padding: 6px 19px; border-radius: 28px; font-weight: 600; }
+.nav.current { background-color: #e9eaf0; color: #16181d; }
+.brand { font-size: 25px; font-weight: 800; color: #f2f3f9; letter-spacing: -1px; }
+.clock { font-size: 18px; color: #e2e3ea; }
+.round { min-width: 35px; min-height: 35px; padding: 0; border-radius: 40px; }
+.avatar { background-image: linear-gradient(135deg, #d1e8e7, #99a6ca); color: #252c40; font-weight: 700; }
+.hero-title { font-size: 66px; font-weight: 800; letter-spacing: -3px; color: #fbfaff; }
+.hero-note { font-size: 19px; color: #e0e0e9; }
+.eyebrow { font-size: 12px; font-weight: 700; color: #c4cfed; letter-spacing: 2px; }
+.primary { background-color: #f0f1f9; color: #161820; font-weight: 700; padding: 9px 22px; border-radius: 28px; }
+.primary:hover, .primary:focus { background-color: white; color: #15171e; }
+.next { background-color: alpha(#232630, .90); min-width: 42px; }
+.dot { min-width: 6px; min-height: 6px; border-radius: 6px; background-color: #848792; }
+.dot.selected { min-width: 21px; background-color: #f6f6fc; }
+.heading { font-size: 23px; font-weight: 700; letter-spacing: -.5px; }
+.tile { border-radius: 15px; padding: 7px 12px; }
+.tile-name { color: white; font-size: 25px; font-weight: 800; letter-spacing: -.9px; }
+.tile-type { color: #e1e4ef; font-size: 14px; }
+.tile-netflix .tile-name { color: #ff4656; font-weight: 900; letter-spacing: .5px; }
+.tile-youtube .tile-name, .tile-youtube .tile-type { color: #17181b; }
+.tile-spotify .tile-name, .tile-spotify .tile-type { color: #092416; }
+.tile-disney .tile-name { font-style: italic; }
+.category { min-height: 42px; font-size: 18px; font-weight: 600; padding: 7px 19px; }
+.category-0 { background-image: linear-gradient(110deg, #443c54, #2f2b3b); }
+.category-1 { background-image: linear-gradient(110deg, #304459, #232f41); }
+.category-2 { background-image: linear-gradient(110deg, #354844, #293735); }
+.dim { color: #b6b9c6; font-size: 16px; }
+entry { background: #252830; color: white; border: 3px solid #454a58; border-radius: 14px; padding: 10px; font-size: 18px; }
+
+/* Full-HD televisions retain a couch-readable hierarchy at native 1x scale. */
+.large-tv .brand { font-size: 35px; }
+.large-tv .nav { font-size: 23px; padding: 9px 26px; }
+.large-tv .round { min-width: 52px; min-height: 52px; padding: 0; }
+.large-tv .clock, .large-tv .avatar { font-size: 24px; }
+.large-tv .hero-title { font-size: 94px; }
+.large-tv .hero-note { font-size: 26px; }
+.large-tv .eyebrow { font-size: 17px; }
+.large-tv .primary { font-size: 23px; padding: 12px 30px; border-radius: 36px; }
+.large-tv .next { min-width: 57px; }
+.large-tv .heading { font-size: 32px; }
+.large-tv .home-tile { min-height: 100px; }
+.large-tv .tile-name { font-size: 34px; }
+.large-tv .category { min-height: 69px; font-size: 24px; }

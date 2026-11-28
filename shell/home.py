@@ -13,12 +13,11 @@ import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("GdkX11", "3.0")
-from gi.repository import Gdk, GdkX11, Gio, GLib, Gtk
+from gi.repository import Gdk, GdkX11, Gio, GLib, Gtk, Pango
 
 from landscape import Landscape
 from launcher import AppWindows, read_catalog
 
-PAGES = ("Home", "Discover", "Apps", "Search", "Settings")
 TOOLS = {
     "Wi-Fi": ("Choose a wireless network", ["xterm", "-T", "Wi-Fi", "-e", "nmtui", "connect"]),
     "Ethernet": ("Edit wired connections", ["xterm", "-T", "Ethernet", "-e", "nmtui", "edit"]),
@@ -27,10 +26,13 @@ TOOLS = {
     "Audio": ("Select HDMI or speakers", ["pavucontrol"]),
 }
 FEATURES = [
-    ("Watch on YouTube", "YouTube", "Video, from your sofa.", "youtube"),
-    ("Listen on Spotify", "Spotify", "Music and podcasts.", "spotify"),
-    ("Open Stremio", "Stremio", "Your streaming library.", "stremio"),
+    ("Watch on YouTube", "YouTube", "Your channels, subscriptions and live streams.", "youtube", "alpine.jpg"),
+    ("Listen on Spotify", "Spotify", "Play your favorite albums, playlists and podcasts.", "spotify", "stage.jpg"),
+    ("Open Stremio", "Stremio", "Explore your film and TV library.", "stremio", "orbit.jpg"),
 ]
+CATEGORIES = (("Film & TV", "video-display-symbolic"), ("Video", "media-playback-start-symbolic"),
+              ("Music", "audio-x-generic-symbolic"))
+GUTTER = 48
 
 
 def styled(widget, css):
@@ -47,6 +49,21 @@ def button(text, callback, css=""):
     item = styled(Gtk.Button(label=text), css)
     item.connect("clicked", lambda *_: callback())
     return item
+
+
+def icon_button(icon, name, callback, css):
+    item = styled(Gtk.Button(), css)
+    item.add(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.LARGE_TOOLBAR))
+    item.set_tooltip_text(name)
+    item.get_accessible().set_name(name)
+    item.connect("clicked", lambda *_: callback())
+    return item
+
+
+def inset(widget, amount=GUTTER):
+    widget.set_margin_start(amount)
+    widget.set_margin_end(amount)
+    return widget
 
 
 def scroller(child, horizontal=False):
@@ -104,11 +121,13 @@ class Frostline(Gtk.Application):
             self.dialog.response(Gtk.ResponseType.CANCEL)
         self.show_page("Home")
         self.window.show_all()
+        self.window.set_focus_visible(True)
         self.window.present_with_time(GdkX11.x11_get_server_time(self.window.get_window()))
 
     def build_window(self):
         self.window = Gtk.ApplicationWindow(application=self, title="boxOS Frostline")
         self.window.set_default_size(1280, 720)
+        self.window.connect("size-allocate", self.size_changed)
         self.window.connect("key-press-event", self.on_key)
         self.window.connect("delete-event", lambda *_: True)
         css = Gtk.CssProvider()
@@ -119,29 +138,41 @@ class Frostline(Gtk.Application):
         for provider in (css, colors):
             Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider,
                                                    Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        frame.set_border_width(24)
+        frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.window.add(frame)
-        header = Gtk.Box(spacing=4)
-        header.pack_start(label("boxOS", "brand"), False, False, 12)
-        for page in PAGES:
+        header = inset(Gtk.Box(spacing=8))
+        header.set_margin_top(12)
+        header.set_margin_bottom(12)
+        brand = label("Frostline", "brand")
+        brand.set_margin_end(24)
+        header.pack_start(brand, False, False, 0)
+        for page in ("Home", "Discover", "Apps"):
             self.nav[page] = button(page, lambda p=page: self.show_page(p), "nav")
             header.pack_start(self.nav[page], False, False, 0)
+        header.pack_start(Gtk.Box(), True, True, 0)
+        for page, icon in (("Search", "system-search-symbolic"), ("Settings", "preferences-system-symbolic")):
+            self.nav[page] = icon_button(icon, page, lambda p=page: self.show_page(p), "nav round")
+            header.pack_start(self.nav[page], False, False, 0)
         self.clock = label("", "clock", 1)
-        header.pack_start(self.clock, True, True, 8)
-        header.pack_start(button("☰", self.quick_panel, "nav"), False, False, 0)
-        avatar = label(getpass.getuser()[0].upper(), "avatar", .5)
-        avatar.set_tooltip_text(getpass.getuser())
+        header.pack_start(self.clock, False, False, 10)
+        avatar = button(getpass.getuser()[0].upper(), self.quick_panel, "avatar round")
+        avatar.set_tooltip_text("Quick settings")
+        avatar.get_accessible().set_name("Quick settings")
         header.pack_end(avatar, False, False, 0)
         frame.pack_start(header, False, False, 0)
-        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         frame.pack_start(self.body, True, True, 0)
-        frame.pack_end(label("Arrows   Navigate       Enter   Select       Esc   Back       F1   Home       F2   Quick settings", "dim"),
-                       False, False, 0)
         self.update_clock()
         GLib.timeout_add_seconds(1, self.update_clock)
         if not os.environ.get("FROSTLINE_WINDOWED"):
             self.window.fullscreen()
+
+    def size_changed(self, window, allocation):
+        style = window.get_style_context()
+        if allocation.width >= 1600 and allocation.height >= 900:
+            style.add_class("large-tv")
+        else:
+            style.remove_class("large-tv")
 
     def update_clock(self):
         self.clock.set_text(datetime.now().strftime("%H:%M"))
@@ -160,6 +191,7 @@ class Frostline(Gtk.Application):
         if key in directions:
             if isinstance(window.get_focus(), Gtk.Entry) and key in ("Left", "Right"):
                 return False
+            window.set_focus_visible(True)
             return window.child_focus(directions[key])
         return False
 
@@ -173,6 +205,9 @@ class Frostline(Gtk.Application):
                 ctx.remove_class("current")
         for child in self.body.get_children():
             child.destroy()
+        inset(self.body, 0 if name == "Home" else GUTTER)
+        self.body.set_spacing(0 if name == "Home" else 12)
+        self.body.set_margin_bottom(20)
         if name == "Home":
             first = self.home()
         elif name == "Discover":
@@ -195,48 +230,89 @@ class Frostline(Gtk.Application):
         target = first if name in ("Home", "Search") else self.nav[name]
         if target:
             target.grab_focus()
+        return first
 
     def home(self):
-        feature = FEATURES[self.feature]
+        action, title, detail, app_id, scene = FEATURES[self.feature]
         hero = Gtk.Overlay()
-        hero.add(Landscape())
-        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+        hero.add(Landscape(scene))
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         content.set_halign(Gtk.Align.START)
         content.set_valign(Gtk.Align.CENTER)
-        content.set_margin_start(36)
-        content.pack_start(label("F R O S T L I N E", "eyebrow"), False, False, 0)
-        content.pack_start(label(feature[1], "hero-title"), False, False, 0)
-        content.pack_start(label(feature[2], "hero-note"), False, False, 0)
+        content.set_margin_start(GUTTER)
+        content.pack_start(label("FEATURED APP", "eyebrow"), False, False, 0)
+        content.pack_start(label(title, "hero-title"), False, False, 0)
+        content.pack_start(label(detail, "hero-note"), False, False, 0)
         actions = Gtk.Box(spacing=8)
-        actions.set_margin_top(12)
-        app = next(a for a in self.apps if a["id"] == feature[3])
-        primary = button(feature[0], lambda: self.launch(app), "primary")
+        actions.set_margin_top(16)
+        app = next(a for a in self.builtins if a["id"] == app_id)
+        primary = button(action, lambda: self.launch(app), "primary")
         actions.add(primary)
-        actions.add(button("Next", self.next_feature))
+        actions.add(icon_button("go-next-symbolic", "Next featured app", self.next_feature, "next round"))
         content.add(actions)
         hero.add_overlay(content)
-        hero.set_size_request(-1, 190)
+        dots = Gtk.Box(spacing=6)
+        dots.set_valign(Gtk.Align.END)
+        dots.set_halign(Gtk.Align.END)
+        dots.set_margin_end(GUTTER)
+        dots.set_margin_bottom(20)
+        for i in range(len(FEATURES)):
+            dots.add(styled(Gtk.Box(), "dot selected" if i == self.feature else "dot"))
+        hero.add_overlay(dots)
+        hero.set_overlay_pass_through(dots, True)
+        hero.set_size_request(-1, 215)
         self.body.pack_start(hero, True, True, 0)
-        self.body.pack_start(label("Your apps", "heading"), False, False, 0)
-        dock = Gtk.Box(spacing=10)
+
+        self.body.pack_start(inset(label("Your apps", "heading")), False, False, 0)
+        dock = Gtk.Box(spacing=12, homogeneous=True)
         for app in self.apps:
-            dock.add(self.tile(app))
-        scroll = scroller(dock, horizontal=True)
-        scroll.set_min_content_height(116)
+            dock.add(self.tile(app, compact=True))
+        scroll = inset(scroller(dock, horizontal=True))
+        scroll.set_margin_top(8)
+        scroll.set_min_content_height(94)
         self.body.pack_start(scroll, False, False, 0)
+
+        browse = inset(label("Browse by category", "heading"))
+        browse.set_margin_top(12)
+        browse.set_margin_bottom(8)
+        self.body.pack_start(browse, False, False, 0)
+        row = inset(Gtk.Box(spacing=12, homogeneous=True))
+        for i, (category, icon) in enumerate(CATEGORIES):
+            item = styled(Gtk.Button(), f"category category-{i}")
+            inner = Gtk.Box(spacing=12)
+            inner.add(Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.LARGE_TOOLBAR))
+            inner.pack_start(label(category), True, True, 0)
+            inner.add(Gtk.Image.new_from_icon_name("go-next-symbolic", Gtk.IconSize.MENU))
+            item.add(inner)
+            item.get_accessible().set_name(category)
+            item.connect("clicked", lambda _, c=category: self.open_category(c))
+            row.pack_start(item, True, True, 0)
+        self.body.pack_start(row, False, False, 0)
         return primary
+
+    def open_category(self, category):
+        entry = self.show_page("Search")
+        entry.set_text(category)
 
     def next_feature(self):
         self.feature = (self.feature + 1) % len(FEATURES)
         self.show_page("Home")
 
-    def tile(self, app):
+    def tile(self, app, compact=False):
         color = app["id"] if app in self.builtins else "custom"
         item = styled(Gtk.Button(), f"tile tile-{color}")
         item.set_size_request(174, 98)
-        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
-        text.add(label(app["name"], "tile-name"))
-        text.add(label(app["category"], "tile-type"))
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        text.set_valign(Gtk.Align.CENTER)
+        name = label(app["name"], "tile-name", .5)
+        name.set_ellipsize(Pango.EllipsizeMode.END)
+        name.set_max_width_chars(16)
+        text.add(name)
+        if compact:
+            styled(item, "home-tile")
+            item.set_size_request(174, 80)
+        else:
+            text.add(label(app["category"], "tile-type", .5))
         item.add(text)
         item.get_accessible().set_name(app["name"])
         item.connect("clicked", lambda *_: self.launch(app))
@@ -254,7 +330,7 @@ class Frostline(Gtk.Application):
     def discover(self):
         self.body.add(label("Discover", "heading"))
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        for category in ("Film & TV", "Video", "Music"):
+        for category, _ in CATEGORIES:
             content.add(label(category, "eyebrow"))
             content.add(self.grid([a for a in self.apps if a["category"] == category]))
         self.body.pack_start(scroller(content), True, True, 0)

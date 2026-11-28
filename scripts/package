@@ -11,6 +11,8 @@ install -Dm644 "$root/packaging/control" "$stage/DEBIAN/control"
 install -d "$lib" "$share/boxos-frostline"
 install -m644 "$root"/shell/*.py "$lib/"
 install -m644 "$root"/shell/{style.css,catalog.json} "$lib/"
+install -d "$lib/art"
+install -m644 "$root"/shell/art/*.jpg "$lib/art/"
 for script in configure-appliance session ensure-browser; do
     install -m755 "$root/session/$script" "$lib/$script"
 done
