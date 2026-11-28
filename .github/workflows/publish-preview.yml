@@ -1,0 +1,71 @@
+name: Publish VM-tested Frostline preview
+on:
+  push:
+    branches: ['release/0.1.0-preview.1']
+    paths: ['.github/workflows/publish-preview.yml', 'release/**']
+permissions:
+  actions: read
+  contents: write
+concurrency: publish-frostline-preview-1
+env:
+  TAG: v0.1.0-preview.1
+  SOURCE: 2c65e6091be05c3da6141d275096bd28d309eab8
+  ISO: BoxOS-Frostline-0.1.0-amd64.iso
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve the exact installer from the verified build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p assets
+          gh api repos/asherpereira/BoxOS_Frostline/actions/artifacts/15241315853/zip > installer.zip
+          echo '5fd7289bf109f8e4624205a41823bc5b4701917f3db7ec40c779c4b51d4a63c5  installer.zip' | sha256sum -c -
+          unzip -p installer.zip "$ISO" > "$ISO"
+          unzip -p installer.zip "$ISO.sha256" > "assets/$ISO.sha256"
+          sha256sum -c "assets/$ISO.sha256"
+          rm installer.zip
+      - name: Prepare and verify public downloads
+        run: |
+          set -euo pipefail
+          split --bytes=2000MiB --numeric-suffixes=1 --suffix-length=3 "$ISO" "assets/$ISO."
+          hash=$(sha256sum "$ISO" | cut -d' ' -f1)
+          cat "assets/$ISO.001" "assets/$ISO.002" | sha256sum | grep -Fx "$hash  -"
+          sed "s/@ISO_SHA256@/$hash/g" release/download-frostline.py > assets/download-frostline.py
+          python3 -c 'from pathlib import Path; compile(Path("assets/download-frostline.py").read_text(), "download-frostline.py", "exec")'
+          sed "s/@ISO_SHA256@/$hash/g" release/preview.md > notes.md
+      - name: Upload to a draft, verify asset hashes, then publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" --json isDraft > release-state.json; then
+            gh release create "$TAG" --draft --prerelease --target "$SOURCE" \
+              --title "BoxOS Frostline 0.1.0 · VM preview" --notes-file notes.md
+            gh release view "$TAG" --json isDraft > release-state.json
+          fi
+          if jq -e '.isDraft' release-state.json > /dev/null; then
+            gh release upload "$TAG" assets/* --clobber
+          fi
+          gh release view "$TAG" --json assets > published-assets.json
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          remote = {a["name"]: a for a in json.loads(Path("published-assets.json").read_text())["assets"]}
+          for path in Path("assets").iterdir():
+              asset = remote[path.name]
+              assert asset["size"] == path.stat().st_size and asset["state"].lower() == "uploaded", path.name
+              with path.open("rb") as data:
+                  digest = "sha256:" + hashlib.file_digest(data, "sha256").hexdigest()
+              assert asset["digest"] == digest, path.name
+          PY
+          if jq -e '.isDraft' release-state.json > /dev/null; then
+            gh release edit "$TAG" --draft=false
+          fi
