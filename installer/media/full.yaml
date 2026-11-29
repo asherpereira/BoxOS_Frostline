@@ -8,8 +8,9 @@ autoinstall:
     geoip: false
     fallback: offline-install
   late-commands:
-    - mkdir -p /target/run/frostline-media
-    - mount --bind /cdrom /target/run/frostline-media
-    - curtin in-target -- /bin/bash /run/frostline-media/frostline/install-offline
+    - mkdir -p /target/mnt/frostline-media
+    - mount --bind /cdrom /target/mnt/frostline-media
+    - curtin in-target -- /bin/bash /mnt/frostline-media/frostline/install-offline > /var/log/installer/frostline-offline.log 2>&1
     - curtin in-target -- /usr/lib/boxos-frostline/configure-appliance
-    - umount /target/run/frostline-media
+    - umount /target/mnt/frostline-media
+    - rmdir /target/mnt/frostline-media

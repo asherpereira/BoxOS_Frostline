@@ -39,6 +39,7 @@ ai["shutdown"] = "poweroff"
 ai["early-commands"] = ["mkdir -p /run/frostline-test", "mount -o ro LABEL=CIDATA /run/frostline-test"]
 ai["error-commands"] = [
     "echo FROSTLINE_TEST_INSTALL_FAILED > /dev/ttyS0",
+    "tail -85 /var/log/installer/frostline-offline.log > /dev/ttyS0 2>&1 || true",
     "tail -150 /var/log/installer/curtin-install.log > /dev/ttyS0 2>&1 || true",
     "tail -90 /var/log/installer/subiquity-server-debug.log > /dev/ttyS0 2>&1 || true",
     "sync",
