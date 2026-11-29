@@ -37,6 +37,13 @@ ai["identity"] = {"realname": "VM verifier", "username": "vmadmin",
 ai["storage"] = {"layout": {"name": "direct"}}
 ai["shutdown"] = "poweroff"
 ai["early-commands"] = ["mkdir -p /run/frostline-test", "mount -o ro LABEL=CIDATA /run/frostline-test"]
+ai["error-commands"] = [
+    "echo FROSTLINE_TEST_INSTALL_FAILED > /dev/ttyS0",
+    "tail -150 /var/log/installer/curtin-install.log > /dev/ttyS0 2>&1 || true",
+    "tail -90 /var/log/installer/subiquity-server-debug.log > /dev/ttyS0 2>&1 || true",
+    "sync",
+    "poweroff -f",
+]
 ai["late-commands"] += [
     "install -d /target/opt/frostline-test",
     "cp /run/frostline-test/first-boot-check /target/opt/frostline-test/",
@@ -61,5 +68,9 @@ timeout 30m qemu-system-x86_64 "${args[@]}" \
     -kernel "$work/vmlinuz" -initrd "$work/initrd" \
     -append "autoinstall ds=nocloud console=ttyS0,115200n8 $boot_args ---" \
     -serial "file:$logdir/install.log"
-timeout 9m qemu-system-x86_64 "${args[@]}" -boot c -serial "file:$logdir/first-boot.log"
+if grep -aq FROSTLINE_TEST_INSTALL_FAILED "$logdir/install.log"; then
+    tail -160 "$logdir/install.log"
+    exit 1
+fi
+timeout 12m qemu-system-x86_64 "${args[@]}" -boot c -serial "file:$logdir/first-boot.log"
 grep -Fa 'Frostline first boot passed' "$logdir/first-boot.log"

@@ -34,7 +34,7 @@ if [[ $mode == full ]]; then
     # Dedicated switch/server GPU firmware is unnecessary for the VM installer.
     # Keep generic graphics and wireless firmware in the live environment.
     rm -rf "$work/live/usr/lib/firmware/"{nvidia,mrvl/prestera,mellanox,qcom,netronome}
-    install -m644 "$work/extra/etc/apt/trusted.gpg.d/frostline-media.gpg" "$work/live/etc/apt/trusted.gpg.d/"
+    install -Dm644 "$work/extra/etc/apt/trusted.gpg.d/frostline-media.gpg" "$work/live/etc/apt/trusted.gpg.d/frostline-media.gpg"
     mksquashfs "$work/live" "$media/casper/$common.installer.squashfs" -noappend -no-progress -comp xz -b 1M -processors 3
     mksquashfs "$work/extra" "$media/casper/$common.frostline.squashfs" -noappend -no-progress -comp xz
     cat > "$media/casper/install-sources.yaml" <<SOURCES

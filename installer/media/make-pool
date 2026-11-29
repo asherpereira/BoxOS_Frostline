@@ -6,7 +6,7 @@ media=$2
 root=$(cd "$(dirname "$0")/../.." && pwd)
 aptroot="$work/apt"
 pool="$media/pool/main"
-mkdir -p "$aptroot"/{lists/partial,archives/partial} "$pool" "$media/frostline"
+mkdir -p "$aptroot"/{lists/partial,archives/partial,empty} "$pool" "$media/frostline"
 curl -fsSL --retry 3 https://packages.mozilla.org/apt/repo-signing-key.gpg -o "$media/frostline/mozilla.asc"
 fpr=$(gpg --batch --show-keys --with-colons "$media/frostline/mozilla.asc" | awk -F: '$1=="fpr" && !seen++ {print $10}')
 test "$fpr" = 35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3
@@ -18,12 +18,12 @@ deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https:
 deb [arch=amd64 signed-by=$media/frostline/mozilla.asc] https://packages.mozilla.org/apt mozilla main
 SOURCES
 cat > "$aptroot/config" <<CONFIG
-Dir::Etc::parts "-";
-Dir::Etc::main "-";
+Dir::Etc::parts "$aptroot/empty";
+Dir::Etc::main "/dev/null";
 Dir::Etc::sourcelist "$aptroot/sources.list";
-Dir::Etc::sourceparts "-";
+Dir::Etc::sourceparts "$aptroot/empty";
 Dir::Etc::preferences "$media/frostline/mozilla.pref";
-Dir::Etc::preferencesparts "-";
+Dir::Etc::preferencesparts "$aptroot/empty";
 Dir::State::status "$aptroot/status";
 Dir::State::lists "$aptroot/lists";
 Dir::Cache::archives "$aptroot/archives";
