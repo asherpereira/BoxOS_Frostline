@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+media=/run/frostline-media
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+chmod 755 "$work"
+mkdir -p "$work/lists/partial"
+printf 'deb [signed-by=/etc/apt/trusted.gpg.d/frostline-media.gpg] file:%s noble main\n' "$media" > "$work/media.list"
+options=(-o "Dir::Etc::sourcelist=$work/media.list" -o Dir::Etc::sourceparts=-
+         -o "Dir::State::lists=$work/lists" -o Acquire::Languages=none)
+apt-get "${options[@]}" update
+apt-get "${options[@]}" -y --no-install-recommends install boxos-frostline firefox "$(cat "$media/frostline/extra-modules")"
+test -x /usr/lib/firefox/firefox || test -x /opt/firefox/firefox || test -x /usr/bin/firefox
+# The installed browser receives updates from Mozilla's signed APT archive.
+install -Dm644 "$media/frostline/mozilla.asc" /etc/apt/keyrings/mozilla.asc
+echo 'deb [signed-by=/etc/apt/keyrings/mozilla.asc] https://packages.mozilla.org/apt mozilla main' > /etc/apt/sources.list.d/mozilla.list
+install -Dm644 "$media/frostline/mozilla.pref" /etc/apt/preferences.d/mozilla
+rm -f /etc/apt/trusted.gpg.d/frostline-media.gpg

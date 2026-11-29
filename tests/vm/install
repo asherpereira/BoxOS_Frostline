@@ -2,6 +2,13 @@
 # The only writable disk passed to QEMU is a newly allocated temporary image.
 set -euo pipefail
 image=$(realpath "${1:?Pass a Frostline iso}")
+mode=${2:-online}
+case $mode in
+    online) nic=(-nic user,model=virtio-net-pci); ram=3072 ;;
+    offline) nic=(-nic none); ram=3072 ;;
+    net) nic=(-nic user,model=virtio-net-pci); ram=6144 ;;
+    *) echo 'Use online, offline or net.' >&2; exit 1 ;;
+esac
 root=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -9,7 +16,12 @@ logdir="${VM_LOG_DIR:-$root/dist/vm-logs}"
 mkdir -p "$work/seed" "$logdir"
 xorriso -osirrox on -indev "$image" \
     -extract /casper/vmlinuz "$work/vmlinuz" -extract /casper/initrd "$work/initrd" \
-    -extract /autoinstall.yaml "$work/production.yaml"
+    -extract /autoinstall.yaml "$work/production.yaml" -extract /boot/grub/grub.cfg "$work/grub.cfg"
+boot_args=""
+if [[ $mode == net ]]; then
+    boot_args=$(sed -n 's|^[[:space:]]*linux /casper/vmlinuz \(.*\) ---$|\1|p' "$work/grub.cfg")
+    [[ $boot_args == *"iso-url=https://github.com/asherpereira/BoxOS_Frostline/releases/download/"* ]]
+fi
 cp "$root/tests/vm/"first-boot-check{,.service} "$work/seed/"
 /usr/bin/python3 - "$work" <<'PY'
 import sys
@@ -38,16 +50,16 @@ xorriso -as mkisofs -quiet -V CIDATA -J -r -o "$work/seed.iso" "$work/seed"
 qemu-img create -q -f qcow2 "$work/guest.qcow2" 20G
 # Each boot opens /dev/kvm separately. Let QEMU fall back to software
 # emulation if it cannot initialize KVM on either invocation.
-args=(-machine accel=kvm:tcg -cpu max -m 3072 -smp 2 -display none -no-reboot
+args=(-machine accel=kvm:tcg -cpu max -m "$ram" -smp 2 -display none -no-reboot
       -drive "if=virtio,format=qcow2,file=$work/guest.qcow2"
-      -nic user,model=virtio-net-pci)
+      "${nic[@]}")
 # Direct kernel boot supplies the test-only command line. The actual target
 # package and installer late commands still come from the release image.
 timeout 30m qemu-system-x86_64 "${args[@]}" \
     -drive "file=$image,media=cdrom,readonly=on" \
     -drive "file=$work/seed.iso,media=cdrom,readonly=on" \
     -kernel "$work/vmlinuz" -initrd "$work/initrd" \
-    -append 'autoinstall ds=nocloud console=ttyS0,115200n8 ---' \
+    -append "autoinstall ds=nocloud console=ttyS0,115200n8 $boot_args ---" \
     -serial "file:$logdir/install.log"
 timeout 9m qemu-system-x86_64 "${args[@]}" -boot c -serial "file:$logdir/first-boot.log"
 grep -Fa 'Frostline first boot passed' "$logdir/first-boot.log"

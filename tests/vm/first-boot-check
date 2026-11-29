@@ -5,6 +5,9 @@ account=$(cat /var/lib/boxos-frostline/tv-account)
 for ((attempt=0; attempt<180; attempt++)); do
     if runuser -u "$account" -- env DISPLAY=:0 XAUTHORITY="/home/$account/.Xauthority" \
             wmctrl -l 2>/dev/null | grep -Fq 'boxOS Frostline'; then
+        if [[ -f /etc/apt/sources.list.d/mozilla.list ]]; then
+            runuser -u "$account" -- firefox --version > /dev/ttyS0
+        fi
         echo "Frostline first boot passed for $account" > /dev/ttyS0
         systemctl --no-block poweroff
         exit 0

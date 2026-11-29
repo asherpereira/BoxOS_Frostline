@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Add a checksum-pinned HTTPS fetch to Casper. Retain upstream initrd and kernel modules.
+set -euo pipefail
+initrd=$1
+work=$2
+digest=$3
+[[ $digest =~ ^[a-f0-9]{64}$ ]]
+unmkinitramfs "$initrd" "$work/initrd"
+overlay="$work/net-extra"
+mkdir -p "$overlay"/{scripts,frostline/lib}
+src=$(find "$work/initrd" -path '*/scripts/casper' -type f -print -quit)
+cp "$src" "$overlay/scripts/casper"
+for exe in curl sha256sum; do
+    cp -L "/usr/bin/$exe" "$overlay/frostline/$exe"
+    ldd "/usr/bin/$exe" | awk '/=> \//{print $3} /^[[:space:]]*\/.*ld-linux/{print $1}' |
+      while read -r lib; do cp -L "$lib" "$overlay/frostline/lib/"; done
+done
+cp /etc/ssl/certs/ca-certificates.crt "$overlay/frostline/ca.crt"
+cat > "$overlay/frostline/fetch" <<FETCH
+#!/bin/sh
+set -eu
+url=\$1
+output=\$2
+echo "Downloading the Frostline installer from GitHub..."
+ld=/frostline/lib/ld-linux-x86-64.so.2
+"\$ld" --library-path /frostline/lib /frostline/curl --proto '=https' --proto-redir '=https' --cacert /frostline/ca.crt --location --fail --show-error --silent --retry 3 "\$url" -o "\$output"
+echo "Verifying the downloaded installer..."
+printf '%s  %s\\n' '$digest' "\$output" | "\$ld" --library-path /frostline/lib /frostline/sha256sum -c -
+FETCH
+chmod +x "$overlay/frostline/fetch"
+python3 - "$overlay/scripts/casper" <<'PY'
+from pathlib import Path
+import sys
+p = Path(sys.argv[1])
+old = 'if wget "${URL}" -O "${target}"; then'
+s = p.read_text()
+if s.count(old) != 1:
+    raise RuntimeError("Unsupported Ubuntu netboot download implementation")
+p.write_text(s.replace(old, 'if /frostline/fetch "${URL}" "${target}"; then'))
+PY
+chmod u+w "$initrd"
+(cd "$overlay" && find . -print0 | cpio --null -o -H newc --owner=0:0 --quiet | gzip -1n) >> "$initrd"

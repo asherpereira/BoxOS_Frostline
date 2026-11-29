@@ -1,0 +1,3 @@
+**[Download the Full ISO](https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.1.0-preview.2/BoxOS-Frostline-0.1.0-amd64-Full.iso)** and attach it directly to your VM. It contains Ubuntu, the installer, the Frostline TV desktop, Firefox and the packages needed for installation. Setup and first login work with the network adapter disconnected. Streaming services require Internet access.
+
+Choose an x86-64 VM with 2 CPUs, 4 GiB RAM and an empty 24 GiB disk. Remove the virtual DVD after setup. On Apple Silicon, choose x86_64 emulation in UTM. The included SHA-256 file is optional for verifying the download.

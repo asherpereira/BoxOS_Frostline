@@ -1,0 +1,15 @@
+autoinstall:
+  version: 1
+  interactive-sections: [locale, keyboard, network, storage, identity]
+  refresh-installer: {update: false}
+  source: {id: frostline, search_drivers: false}
+  kernel: {package: linux-image-virtual}
+  apt:
+    geoip: false
+    fallback: offline-install
+  late-commands:
+    - mkdir -p /target/run/frostline-media
+    - mount --bind /cdrom /target/run/frostline-media
+    - curtin in-target -- /bin/bash /run/frostline-media/frostline/install-offline
+    - curtin in-target -- /usr/lib/boxos-frostline/configure-appliance
+    - umount /target/run/frostline-media

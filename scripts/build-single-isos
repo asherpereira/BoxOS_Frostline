@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Build Full first, then Network against the exact Full image and its public URL.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+mode=${1:?Use full or net}
+base=$(realpath "${2:?Pass the pinned Ubuntu server ISO}")
+dest=$(realpath -m "${3:-$root/dist}")
+mkdir -p "$dest"
+work=$(mktemp -d "$dest/.media.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+media="$work/tree"
+mkdir -p "$media"/{casper,boot/grub}
+printf '%s  %s\n' 97f3d7ffb032c3eb3b23d2c8be9cc76e60c2c1f2c0146ba5ba9fe01cafae0fd8 "$base" | sha256sum -c -
+extract() { xorriso -osirrox on -indev "$base" -extract "$1" "$2" -end; }
+full=BoxOS-Frostline-0.1.0-amd64-Full.iso
+net=BoxOS-Frostline-0.1.0-amd64-Net.iso
+url="https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.1.0-preview.2/$full"
+extract /md5sum.txt "$work/old.md5"
+extract /casper/vmlinuz "$media/casper/vmlinuz"
+extract /casper/initrd "$media/casper/initrd"
+cp "$root/installer/media/full.yaml" "$media/autoinstall.yaml"
+if [[ $mode == full ]]; then
+    [[ $(id -u) == 0 ]] || { echo 'Root is required to preserve SquashFS ownership and whiteouts.' >&2; exit 1; }
+    out=$full
+    args=''
+    boot_title='Install boxOS Frostline (Full)'
+    common=ubuntu-server-minimal.ubuntu-server
+    for layer in ubuntu-server-minimal "$common" "$common.installer.generic"; do
+        extract "/casper/$layer.squashfs" "$media/casper/$layer.squashfs"
+    done
+    "$root/installer/media/make-pool" "$work" "$media"
+    extract "/casper/$common.installer.squashfs" "$work/live.sq"
+    unsquashfs -no-progress -d "$work/live" "$work/live.sq"
+    # Dedicated switch/server GPU firmware is unnecessary for the VM installer.
+    # Keep generic graphics and wireless firmware in the live environment.
+    rm -rf "$work/live/usr/lib/firmware/"{nvidia,mrvl/prestera,mellanox,qcom,netronome}
+    install -m644 "$work/extra/etc/apt/trusted.gpg.d/frostline-media.gpg" "$work/live/etc/apt/trusted.gpg.d/"
+    mksquashfs "$work/live" "$media/casper/$common.installer.squashfs" -noappend -no-progress -comp xz -b 1M -processors 3
+    mksquashfs "$work/extra" "$media/casper/$common.frostline.squashfs" -noappend -no-progress -comp xz
+    cat > "$media/casper/install-sources.yaml" <<SOURCES
+- id: frostline
+  default: true
+  name: {en: boxOS Frostline}
+  description: {en: Ubuntu with the Frostline TV session}
+  path: $common.frostline.squashfs
+  type: fsimage-layered
+  size: 1270500000
+  variant: server
+  locale_support: none
+SOURCES
+    cp "$root/installer/media/install-offline" "$media/frostline/"
+else
+    [[ $mode == net ]] || { echo "Unknown build mode $mode" >&2; exit 1; }
+    out=$net
+    args="ip=dhcp iso-url=$url cloud-config-url=/dev/null"
+    boot_title='Install boxOS Frostline (Network)'
+    digest=$(sha256sum "$dest/$full" | cut -d' ' -f1)
+    "$root/installer/media/net-initrd" "$media/casper/initrd" "$work" "$digest"
+fi
+for cfg in grub.cfg loopback.cfg; do
+    scan=''
+    if [[ $cfg == loopback.cfg ]]; then scan='iso-scan/filename=${iso_path}'; fi
+    cat > "$media/boot/grub/$cfg" <<GRUB
+set timeout=10
+loadfont unicode
+menuentry "$boot_title" {
+    set gfxpayload=keep
+    linux /casper/vmlinuz $args $scan ---
+    initrd /casper/initrd
+}
+GRUB
+done
+# Keep checksums for untouched upstream boot files. Replace all media-specific records.
+(
+    cd "$media"
+    awk '$2 !~ /^\.\/(casper|dists|pool)\// && $2 != "./boot/grub/grub.cfg" && $2 != "./boot/grub/loopback.cfg"' "$work/old.md5"
+    find . -type f ! -name md5sum.txt -print0 | sort -z | xargs -0 md5sum
+) > "$media/md5sum.txt"
+xorriso -indev "$base" -outdev "$work/new.iso" \
+    -rm_r /casper /pool /dists -- -map "$media" / -boot_image any replay -commit -end
+size=$(stat -c %s "$work/new.iso")
+echo "$out: $size bytes"
+(( size < 2147483648 )) || { du -h -d2 "$media" | sort -h | tail -20; exit 1; }
+mv "$work/new.iso" "$dest/$out"
+(cd "$dest" && sha256sum "$out" > "$out.sha256")

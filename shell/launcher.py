@@ -19,13 +19,17 @@ def read_catalog():
 
 
 def find_browser():
-    for name in ("google-chrome-stable", "google-chrome", "chromium", "/snap/bin/chromium", "chromium-browser"):
+    for name in ("google-chrome-stable", "google-chrome", "chromium", "/snap/bin/chromium", "chromium-browser", "firefox"):
         if path := shutil.which(name):
             return path
     raise RuntimeError("The streaming browser is being installed. Check your network and try again.")
 
 
 def browser_args(binary, app, home):
+    if Path(binary).name == "firefox":
+        profile = Path(home) / ".config/frostline/firefox" / app["id"]
+        return [binary, "--kiosk", "--no-remote", "--profile", str(profile),
+                "--class", f"Frostline-{app['id']}", app["url"]]
     # Chromium's strictly confined Ubuntu snap can write its common directory.
     root = Path(home) / "snap/chromium/common" if "chromium" in Path(binary).name else Path(home) / ".config"
     profile = root / "frostline" / app["id"]
@@ -58,7 +62,10 @@ class AppWindows:
         if proc and proc.poll() is None:
             raise RuntimeError(f"{app['name']} is opening. Please wait a moment.")
         binary = find_browser()
-        self.processes[app_id] = subprocess.Popen(browser_args(binary, app, Path.home()),
+        args = browser_args(binary, app, Path.home())
+        if Path(binary).name == "firefox":
+            Path(args[args.index("--profile") + 1]).mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.processes[app_id] = subprocess.Popen(args,
                                                    start_new_session=True)
 
     def close_all(self):
