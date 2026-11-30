@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Build a hybrid BIOS/UEFI USB and CD image containing only the network loader.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+out=$(realpath -m "${1:?Pass the output ISO path}")
+mkdir -p "$(dirname "$out")"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+rev=21f9cda4d5fdaa3ccb211bdc1e19ecad391fd6af
+git init -q "$work/ipxe"
+git -C "$work/ipxe" fetch -q --depth 1 https://github.com/ipxe/ipxe.git "$rev"
+git -C "$work/ipxe" checkout -q --detach FETCH_HEAD
+cd "$work/ipxe/src"
+mkdir -p config/local
+echo '#define CONSOLE_SERIAL' > config/local/console.h
+# Embed public distribution roots. Firmware must handle GitHub and its release
+# CDN without an installed OS, a private CA, or an external certificate service.
+roots=(/usr/share/ca-certificates/mozilla/{DigiCert*,GlobalSign*,ISRG*,Microsoft*,Sectigo*,USERTrust*}.crt)
+certs=()
+for cert in "${roots[@]}"; do [[ ! -f "$cert" ]] || certs+=("$cert"); done
+(( ${#certs[@]} > 0 ))
+trusted=$(IFS=,; echo "${certs[*]}")
+make -j"$(nproc)" bin/ipxe.lkrn EMBED="$root/installer/media/network.ipxe" TRUST="$trusted" CERT="$trusted"
+make -j"$(nproc)" bin-x86_64-efi/snp.efi EMBED="$root/installer/media/network.ipxe" TRUST="$trusted" CERT="$trusted"
+util/genfsimg -o "$work/network.iso" bin/ipxe.lkrn bin-x86_64-efi/snp.efi
+size=$(stat -c %s "$work/network.iso")
+(( size <= 5 * 1024 * 1024 )) || { echo "Network ISO exceeds 5 MiB ($size bytes)." >&2; exit 1; }
+mv "$work/network.iso" "$out"
+(cd "$(dirname "$out")" && sha256sum "$(basename "$out")" > "$(basename "$out").sha256")
+echo "Network ISO: $size bytes"

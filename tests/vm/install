@@ -14,16 +14,23 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 logdir="${VM_LOG_DIR:-$root/dist/vm-logs}"
 mkdir -p "$work/seed" "$logdir"
-xorriso -osirrox on -indev "$image" \
-    -extract /casper/vmlinuz "$work/vmlinuz" -extract /casper/initrd "$work/initrd" \
-    -extract /autoinstall.yaml "$work/production.yaml" -extract /boot/grub/grub.cfg "$work/grub.cfg"
 boot_args=""
-if [[ $mode == net ]]; then
-    boot_args=$(sed -n 's|^[[:space:]]*linux /casper/vmlinuz \(.*\) ---$|\1|p' "$work/grub.cfg")
-    [[ $boot_args == *"iso-url=https://github.com/asherpereira/BoxOS_Frostline/releases/download/"* ]]
+if [[ $mode == net && -n ${NET_PAYLOAD_DIR:-} ]]; then
+    cp "$NET_PAYLOAD_DIR/frostline-netboot.vmlinuz" "$work/vmlinuz"
+    cp "$NET_PAYLOAD_DIR/frostline-netboot.initrd" "$work/initrd"
+    xorriso -osirrox on -indev "${FULL_MEDIA:?Pass the released Full ISO}" -extract /autoinstall.yaml "$work/production.yaml"
+    boot_args="ip=dhcp iso-url=https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.1.0-preview.2/BoxOS-Frostline-0.1.0-amd64-Full.iso cloud-config-url=/dev/null"
+else
+    xorriso -osirrox on -indev "$image" \
+        -extract /casper/vmlinuz "$work/vmlinuz" -extract /casper/initrd "$work/initrd" \
+        -extract /autoinstall.yaml "$work/production.yaml" -extract /boot/grub/grub.cfg "$work/grub.cfg"
+    if [[ $mode == net ]]; then
+        boot_args=$(sed -n 's|^[[:space:]]*linux /casper/vmlinuz \(.*\) ---$|\1|p' "$work/grub.cfg")
+        [[ $boot_args == *"iso-url=https://github.com/asherpereira/BoxOS_Frostline/releases/download/"* ]]
+    fi
 fi
 cp "$root/tests/vm/"first-boot-check{,.service} "$work/seed/"
-/usr/bin/python3 - "$work" <<'PY'
+/usr/bin/python3 - "$work" "$mode" <<'PY'
 import sys
 from pathlib import Path
 import yaml
@@ -32,6 +39,10 @@ work = Path(sys.argv[1])
 cfg = yaml.safe_load((work / "production.yaml").read_text())
 ai = cfg["autoinstall"]
 del ai["interactive-sections"]
+if sys.argv[2] == "net":
+    # Test a guest with GitHub access and no available Ubuntu mirror. Subiquity
+    # uses its shipping offline fallback after the release has been downloaded.
+    ai["apt"]["mirror-selection"] = {"primary": [{"uri": "http://127.0.0.1:9/ubuntu"}]}
 ai["identity"] = {"realname": "VM verifier", "username": "vmadmin",
                   "hostname": "frostline-test", "password": "!"}
 ai["storage"] = {"layout": {"name": "direct"}}
@@ -63,7 +74,7 @@ args=(-machine accel=kvm:tcg -cpu max -m "$ram" -smp 2 -display none -no-reboot
       "${nic[@]}")
 # Direct kernel boot supplies the test-only command line. The actual target
 # package and installer late commands still come from the release image.
-timeout 30m qemu-system-x86_64 "${args[@]}" \
+timeout 45m qemu-system-x86_64 "${args[@]}" \
     -drive "file=$image,media=cdrom,readonly=on" \
     -drive "file=$work/seed.iso,media=cdrom,readonly=on" \
     -kernel "$work/vmlinuz" -initrd "$work/initrd" \

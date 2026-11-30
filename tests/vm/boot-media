@@ -1,0 +1,61 @@
+#!/usr/bin/python3
+"""Boot a raw Full USB or a tiny network ISO through real VM firmware."""
+import argparse
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+parser = argparse.ArgumentParser()
+parser.add_argument("image", type=Path)
+parser.add_argument("firmware", choices=("bios", "uefi"))
+parser.add_argument("mode", choices=("full-usb", "network"))
+args = parser.parse_args()
+image = args.image.resolve()
+with tempfile.TemporaryDirectory() as tmp:
+    work = Path(tmp)
+    serial = work / "serial"
+    cmd = ["qemu-system-x86_64", "-machine", "q35,accel=kvm:tcg", "-cpu", "max",
+           "-m", "6144" if args.mode == "network" else "1024", "-smp", "2",
+           "-display", "none", "-no-reboot", "-monitor", "stdio", "-serial", f"file:{serial}"]
+    if args.firmware == "uefi":
+        fw = Path("/usr/share/OVMF")
+        shutil.copy(fw / "OVMF_VARS_4M.fd", work / "vars.fd")
+        cmd += ["-drive", f"if=pflash,format=raw,readonly=on,file={fw}/OVMF_CODE_4M.fd",
+                "-drive", f"if=pflash,format=raw,file={work}/vars.fd"]
+    if args.mode == "full-usb":
+        cmd += ["-nic", "none", "-drive", f"if=none,format=raw,readonly=on,id=stick,file={image}",
+                "-device", "qemu-xhci", "-device", "usb-storage,drive=stick,bootindex=1"]
+    else:
+        cmd += ["-nic", "user,model=e1000", "-cdrom", str(image), "-boot", "d"]
+    vm = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True)
+    try:
+        deadline = time.monotonic() + (480 if args.mode == "network" else 60)
+        while time.monotonic() < deadline and vm.poll() is None:
+            if args.mode == "network":
+                data = serial.read_bytes() if serial.exists() else b""
+                if b"Run /init as init process" in data and b"iso-url=https://github.com/" in data:
+                    print(f"{args.firmware}: GitHub kernel and initrd booted via the tiny release ISO")
+                    break
+                if b"Press any key to retry" in data:
+                    raise RuntimeError(data.decode(errors="replace")[-2800:])
+                time.sleep(1)
+            else:
+                screen = work / "screen.ppm"
+                vm.stdin.write(f"screendump {screen}\n")
+                vm.stdin.flush()
+                time.sleep(0.4)
+                if screen.exists():
+                    words = subprocess.run(["tesseract", str(screen), "stdout"], capture_output=True, text=True).stdout
+                    if re.search("frostline", words, re.I):
+                        print(f"{args.firmware}: Frostline boot menu on the offline USB stick")
+                        break
+        else:
+            tail = serial.read_bytes()[-2500:].decode(errors="replace") if serial.exists() else ""
+            raise RuntimeError(f"{args.firmware} {args.mode} boot did not reach its checkpoint\n{tail}")
+    finally:
+        if vm.poll() is None:
+            vm.terminate()
+        vm.wait(timeout=15)

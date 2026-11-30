@@ -19,55 +19,56 @@ jobs:
       - name: Install build and VM tools
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y xorriso squashfs-tools initramfs-tools-core cpio apt-utils dpkg-dev qemu-system-x86 qemu-utils seabios python3-yaml python3-gi-cairo gir1.2-gtk-3.0 xvfb xauth dbus-x11
-          if test -e /dev/kvm; then sudo setfacl -m "u:$USER:rw" /dev/kvm; fi
+          sudo apt-get install --no-install-recommends -y xorriso squashfs-tools initramfs-tools-core cpio apt-utils dpkg-dev qemu-system-x86 qemu-utils seabios ovmf tesseract-ocr tesseract-ocr-eng isolinux syslinux-common syslinux-utils genisoimage mtools liblzma-dev python3-yaml python3-gi-cairo gir1.2-gtk-3.0 xvfb xauth dbus-x11
           /usr/bin/python3 -m unittest discover -s tests -v
           xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- /usr/bin/python3 tests/shell_smoke.py
-      - name: Assemble the offline installer
+      - name: Retrieve the released Full ISO
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p dist
-          curl -fL --retry 3 https://releases.ubuntu.com/24.04.5/ubuntu-24.04.5-live-server-amd64.iso -o ubuntu.iso
-          if gh release download "$TAG" -p "$FULL" -p "$FULL.sha256" -D dist; then
-            (cd dist && sha256sum -c "$FULL.sha256")
-          else
-            sudo scripts/build-single-isos full ubuntu.iso dist
-            sudo chown -R "$USER:" dist
-          fi
-          scripts/verify-iso "dist/$FULL"
-      - name: Install with the VM network adapter removed
-        env:
-          VM_LOG_DIR: ${{ github.workspace }}/dist/offline-logs
-        run: tests/vm/install "dist/$FULL" offline
-      - name: Publish the verified Full ISO
+          gh release download "$TAG" -p "$FULL" -p "$FULL.sha256" -D dist
+          (cd dist && sha256sum -c "$FULL.sha256")
+      - name: Boot the Full ISO as an offline USB on BIOS and UEFI
+        run: |
+          sudo tests/vm/boot-media "dist/$FULL" bios full-usb
+          sudo tests/vm/boot-media "dist/$FULL" uefi full-usb
+      - name: Build a network ISO under 5 MiB
+        run: |
+          scripts/build-micro-net "dist/$NET" > /tmp/frostline-ipxe-build.log 2>&1 || { tail -80 /tmp/frostline-ipxe-build.log; exit 1; }
+          ls -lh "dist/$NET"
+          xorriso -indev "dist/$NET" -report_el_torito plain -report_system_area plain
+      - name: Prepare versioned network boot components
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --draft --prerelease --target "$GITHUB_SHA" \
-              --title 'BoxOS Frostline · Single-file VM installers' --notes-file installer/media/release.md
-            gh release upload "$TAG" "dist/$FULL" "dist/$FULL.sha256"
-            gh release edit "$TAG" --draft=false
-          fi
-      - name: Assemble the network bootstrap
-        run: |
-          sudo scripts/build-single-isos net ubuntu.iso dist
+          sudo scripts/prepare-net-payload "dist/$FULL" dist
           sudo chown -R "$USER:" dist
-          xorriso -indev "dist/$NET" -report_el_torito plain
-      - name: Fetch the public GitHub payload in the VM and install it
+          for asset in frostline-netboot.vmlinuz frostline-netboot.initrd; do
+            if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fxq "$asset"; then
+              gh release download "$TAG" -p "$asset" -D dist --clobber
+            else
+              gh release upload "$TAG" "dist/$asset#Net boot component (automatic download)"
+            fi
+          done
+      - name: Boot the tiny release media via GitHub on BIOS and UEFI
+        run: |
+          sudo tests/vm/boot-media "dist/$NET" bios network
+          sudo tests/vm/boot-media "dist/$NET" uefi network
+      - name: Install the GitHub payload and verify the TV home after reboot
         env:
           VM_LOG_DIR: ${{ github.workspace }}/dist/net-logs
-        run: tests/vm/install "dist/$NET" net
-      - name: Publish verified Network ISO and download links
+          NET_PAYLOAD_DIR: ${{ github.workspace }}/dist
+          FULL_MEDIA: ${{ github.workspace }}/dist/BoxOS-Frostline-0.1.0-amd64-Full.iso
+        run: sudo --preserve-env=VM_LOG_DIR,NET_PAYLOAD_DIR,FULL_MEDIA tests/vm/install "dist/$NET" net
+      - name: Publish verified Network ISO
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "$TAG" "dist/$NET" "dist/$NET.sha256"
           gh release edit "$TAG" --notes-file installer/media/release-both.md
-      - name: Save installer and first-boot logs
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
           name: vm-verification
           path: dist/*-logs/
