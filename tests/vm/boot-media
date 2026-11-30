@@ -43,6 +43,11 @@ with tempfile.TemporaryDirectory() as tmp:
                     raise RuntimeError(data.decode(errors="replace")[-2800:])
                 time.sleep(1)
             else:
+                # OVMF may route GRUB to the serial terminal. The USB is the
+                # only boot medium, so EFI loading the initrd proves USB boot.
+                if serial.exists() and b"EFI stub: Loaded initrd" in serial.read_bytes():
+                    print(f"{args.firmware}: loaded the installer initrd from the offline USB stick")
+                    break
                 screen = work / "screen.ppm"
                 vm.stdin.write(f"screendump {screen}\n")
                 vm.stdin.flush()
