@@ -30,10 +30,28 @@ app.activate()
 pump()
 assert app.window.get_realized()
 assert app.window.get_focus().get_label() == "Watch on YouTube"
+press(app, "Down")
+assert app.window.get_focus().get_accessible().get_name() == "Stremio"
 press(app, "Right")
-assert app.window.get_focus().get_label() == "Next"
+assert app.window.get_focus().get_accessible().get_name() == "Netflix"
+press(app, "Escape")
+press(app, "Right")
+assert app.window.get_focus().get_accessible().get_name() == "Next featured app"
 app.window.get_focus().clicked()
 assert app.window.get_focus().get_label() == "Listen on Spotify"
+for expected in ("Open Stremio", "Watch on YouTube"):
+    press(app, "Right")
+    app.window.get_focus().clicked()
+    assert app.window.get_focus().get_label() == expected
+film = next(w for w in children(app.body) if isinstance(w, Gtk.Button)
+            and w.get_accessible().get_name() == "Film & TV")
+film.clicked()
+pump()
+entry = app.window.get_focus()
+assert app.page == "Search" and entry.get_text() == "Film & TV"
+entry.emit("search-changed")
+assert {w.get_accessible().get_name() for w in children(app.body)
+        if isinstance(w, Gtk.Button)} == {"Stremio", "Netflix", "Disney+"}
 for name in ("Discover", "Apps", "Settings", "Search"):
     app.nav[name].clicked()
     pump()

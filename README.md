@@ -2,7 +2,7 @@
 
 Frostline turns a 64-bit Intel or AMD PC into a living-room TV box. It installs Ubuntu Server 24.04 LTS and starts a custom, full-screen GTK home screen. Openbox manages the windows. A streaming browser starts when someone selects a service.
 
-![Frostline Home with its aurora scene, navigation and five streaming apps](docs/home.webp)
+![Frostline Home with an alpine featured scene, five streaming apps and category shortcuts](docs/home.webp)
 
 **Frostline 0.1.0 is an x86-64 development preview.** Choose one bootable ISO. Both install Ubuntu 24.04 LTS, the lightweight GTK/Openbox TV desktop and Firefox.
 
@@ -23,7 +23,7 @@ The [Releases tab](https://github.com/asherpereira/BoxOS_Frostline/releases/tag/
 
 | Area | Current behavior |
 | --- | --- |
-| Home | Procedural aurora artwork, local clock, account initial, rotating featured service on demand, scrollable app dock |
+| Home | A full-width featured app with offline artwork, a scrollable app row and shortcuts for Film & TV, Video and Music. The arrow beside the featured action cycles through three services |
 | Discover | Browse the installed catalog by Film & TV, Video and Music |
 | Apps | Five built-in destinations and fifteen additional HTTPS web-app slots. Custom tiles persist per TV account |
 | Search | Find an app by name or category |
