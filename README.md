@@ -4,21 +4,20 @@ Frostline turns a 64-bit Intel or AMD PC into a living-room TV box. It installs 
 
 ![Frostline Home with its aurora scene, navigation and five streaming apps](docs/home.webp)
 
-**0.1.0 is a development installer.** It uses a wired or wireless Internet connection during installation. The first hardware target is an x86-64 PC connected to a 720p or 1080p display over HDMI. Apple Silicon and Apple TV hardware need a different boot target. The Apple TV remote is a planned input device.
+**Frostline 0.1.0 is an x86-64 development preview.** Choose one bootable ISO. Both install Ubuntu 24.04 LTS, the lightweight GTK/Openbox TV desktop and Firefox.
 
-## Get the installer
+## Download and install
 
-Download the [VM-tested Frostline 0.1.0 preview](https://github.com/asherpereira/BoxOS_Frostline/releases/tag/v0.1.0-preview.1) from **Releases**. Run the included Python downloader to assemble and verify the bootable ISO, or follow the manual instructions on the release page. The release download stays available after the build artifact expires.
+| Installer | Where to use it |
+| --- | --- |
+| **[Full ISO · 1.55 GB](https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.1.0-preview.2/BoxOS-Frostline-0.1.0-amd64-Full.iso)** | Offline PCs and reusable USB sticks. Installation and first login work with the network adapter disconnected. Use at least 4 GiB of RAM. |
+| **[Net ISO · 3 MiB](https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.1.0-preview.2/BoxOS-Frostline-0.1.0-amd64-Net.iso)** | Wired Internet or VM NAT. The network loader downloads the kernel, initial RAM disk and Full payload from the versioned GitHub release. Use at least 6 GiB of RAM and disable Secure Boot for this unsigned loader. |
 
-For development snapshots, open the [installer builds](https://github.com/asherpereira/BoxOS_Frostline/actions/workflows/installer.yml) and download **BoxOS-Frostline-amd64** from a successful run while signed in. The ZIP includes the ISO, its SHA-256 file and the TV session Debian package. The build workflow retains these snapshots for 14 days.
+**To make an offline USB**, download Full once and flash it as a disk image to a spare USB stick (4 GB or larger). Flashing erases the contents of that stick. Boot the target PC from the USB, choose your language and keyboard, and select the internal drive and administrator account. Review the disk selection before confirming. Eject the USB at the restart prompt and keep it for the next install. In the [offline USB test](https://github.com/asherpereira/BoxOS_Frostline/actions/runs/46332277462), a VM set to January 2035 installed this image from a read-only USB with no network adapter, rebooted from disk and opened Frostline Home. Streaming and downloading updates require Internet access.
 
-On Linux, verify the downloaded image in its directory with `sha256sum -c BoxOS-Frostline-0.1.0-amd64.iso.sha256`. On macOS, use `shasum -a 256 -c BoxOS-Frostline-0.1.0-amd64.iso.sha256`. Each build emits its own checksum.
+**To test in a VM**, use x86-64, two CPUs and an empty 24 GiB disk. Attach the chosen ISO as the virtual DVD. On Apple Silicon, choose x86_64 emulation in UTM. The Net ISO automatically downloads its supporting files. The guest still needs to transfer approximately 1.66 GB during setup.
 
-1. For the first test, create a VM with an empty virtual disk. A practical starting configuration is 2 vCPUs, 4 GiB RAM, 24 GiB disk and NAT Ethernet. Attach the ISO as its DVD. On an Apple Silicon Mac, choose **emulate x86_64** in UTM. Native ARM virtualization requires an arm64 build.
-2. On a PC, write the ISO as a disk image to a spare USB drive, then boot it. Writing the image replaces the USB contents. Select **Install boxOS Frostline** at the GRUB menu. The second entry uses Ubuntu's hardware enablement kernel.
-3. Choose your language, keyboard, network, install disk and **administrator** account in the Ubuntu installer. Review the selected disk and partition changes before confirming. Those changes can erase data. Keep Internet access available for package installation.
-4. At the restart prompt, eject the ISO or USB. The installed system is configured to sign in to a separate TV account and start Frostline. The administrator account is available on a text console.
-5. Chromium downloads from the Ubuntu Snap Store on first boot. The home screen can open while the download completes. If an app reports the browser is being installed, check the network and retry. Streaming services handle sign-in, subscriptions and playback on their own sites.
+The [Releases tab](https://github.com/asherpereira/BoxOS_Frostline/releases/tag/v0.1.0-preview.2) has direct downloads and optional SHA-256 files. To check the Full download on macOS, put the ISO and its checksum in the same directory and run `shasum -a 256 -c BoxOS-Frostline-0.1.0-amd64-Full.iso.sha256`. On Linux use `sha256sum -c` with the same checksum filename.
 
 ## What is in the first build
 
@@ -48,7 +47,21 @@ Discover and Search currently operate on the **app catalog**. Cross-provider fil
 
 A USB keyboard works as a reference controller. Bluetooth devices that emit keyboard events can use the same mappings. Pairing and physical button codes for the Apple TV 4K remote still need measurement.
 
-## Build from source
+## Build the single-file release
+
+Use the [release source](https://github.com/asherpereira/BoxOS_Frostline/tree/release/0.1.0-preview.2) on an Ubuntu 24.04 amd64 build host. The [release workflow](https://github.com/asherpereira/BoxOS_Frostline/blob/release/0.1.0-preview.2/.github/workflows/single-file-release.yml) lists the dependencies for ISO remastering, iPXE and VM verification.
+
+```bash
+git switch release/0.1.0-preview.2
+curl -fL --retry 3 -o ubuntu.iso https://releases.ubuntu.com/24.04.5/ubuntu-24.04.5-live-server-amd64.iso
+sudo scripts/build-single-isos full ubuntu.iso dist
+sudo scripts/prepare-net-payload dist/BoxOS-Frostline-0.1.0-amd64-Full.iso dist
+scripts/build-micro-net dist/BoxOS-Frostline-0.1.0-amd64-Net.iso
+```
+
+When preparing a new release, update the versioned GitHub URLs, upload the matching kernel and initrd alongside Full, then run the network acceptance tests before publishing Net. The initrd pins the exact Full checksum. An older Net stick continues to depend on its original release assets.
+
+## Build the original preview from source
 
 Use a Linux machine with about 12 GiB of free space for the base image, build output and temporary files. The reference build host is Ubuntu 24.04 amd64.
 
@@ -94,4 +107,4 @@ xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- /usr/bin/python3 test
 
 Use **Ctrl+Alt+F3** to open a text console and sign in with the administrator account created during installation. `journalctl -b -u lightdm` reports login issues. `journalctl -b -u boxos-browser.service` reports browser installation failures. The TV account's session output is usually in its home directory under `.xsession-errors`. The setup helper records its account name in `/var/lib/boxos-frostline/tv-account`.
 
-If Chromium setup failed, restore Internet access and run `sudo systemctl restart boxos-browser.service`. To inspect the output and available screens in the graphical session, use `wpctl status` and `xrandr --query`. Installation logs are under `/var/log/installer/` on the installed system or on the live system if installation stopped.
+On the original preview, if Chromium setup failed, restore Internet access and run `sudo systemctl restart boxos-browser.service`. To inspect the output and available screens in the graphical session, use `wpctl status` and `xrandr --query`. Installation logs are under `/var/log/installer/` on the installed system or on the live system if installation stopped.

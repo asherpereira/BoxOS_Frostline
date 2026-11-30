@@ -1,6 +1,20 @@
 # boxOS Frostline design and engineering handoff
 
-**Baseline:** 0.1.0 development series, 28 November 2026. This is the editable design record for the Ubuntu implementation. Update the decisions, verification table and next test as the product changes.
+**Baseline:** 0.1.0 development series, updated 30 November 2026. This is the editable design record for the Ubuntu implementation. Update the decisions, verification table and next test as the product changes.
+
+## Released offline and network media
+
+The [single-file installers](https://github.com/asherpereira/BoxOS_Frostline/releases/tag/v0.1.0-preview.2) target x86-64. Both lead to the same Ubuntu Subiquity installer. Disk selection, destructive changes and administrator creation remain interactive on normal boots. The [release branch](https://github.com/asherpereira/BoxOS_Frostline/tree/release/0.1.0-preview.2) holds the build scripts, installer definitions, browser support and VM checks. The original preview architecture is recorded below.
+
+| Component | Contract |
+| --- | --- |
+| Full image | Contains the Ubuntu target layers, target kernel, bootloaders, required hardware modules, Frostline package and native Firefox. The signed on-disc APT repository is usable without DNS, a clock-based repository expiry or access to a mirror. Its installation key is removed from the target after provisioning. |
+| Reusable USB | Flash the Full ISO byte-for-byte. Its hybrid partition layout retains the Ubuntu BIOS and EFI boot paths. Keep the ISO or stick as a snapshot of this version. The target receives security updates when it next has Internet access. |
+| Tiny Net image | [Build script](https://github.com/asherpereira/BoxOS_Frostline/blob/release/0.1.0-preview.2/scripts/build-micro-net) compiles pinned iPXE source for BIOS and x86-64 UEFI and enforces a 5 MiB maximum. The published ISO is 3,145,728 bytes. The production image contains the network loader and its script. It requires DHCP Ethernet or VM NAT and an unsigned-loader-compatible firmware configuration. |
+| Downloaded boot files | [iPXE script](https://github.com/asherpereira/BoxOS_Frostline/blob/release/0.1.0-preview.2/installer/media/network.ipxe) retrieves the kernel and initrd from versioned GitHub Release URLs over HTTPS. [Payload preparation](https://github.com/asherpereira/BoxOS_Frostline/blob/release/0.1.0-preview.2/scripts/prepare-net-payload) embeds the Full SHA-256 and TLS support in Casper. Casper downloads and verifies Full before mounting it. Preserve all three assets for the lifetime of each Net release. |
+| Test evidence | The [air-gapped USB test](https://github.com/asherpereira/BoxOS_Frostline/actions/runs/46332277462) installed the released Full image from a read-only virtual USB with no NIC, using 1 January 2035 as the guest date. The installed disk reached the TV home screen and reported the local Firefox version. The [Full installation run](https://github.com/asherpereira/BoxOS_Frostline/actions/runs/46213678392) installed with no virtual network adapter and booted the GTK home screen from disk. The [media workflow](https://github.com/asherpereira/BoxOS_Frostline/blob/release/0.1.0-preview.2/.github/workflows/single-file-release.yml) boots Full as a raw USB disk and Net from optical media under BIOS and UEFI. The [Net acceptance run](https://github.com/asherpereira/BoxOS_Frostline/actions/runs/46332343069) covers both firmware paths, fetching Full from public GitHub and booting the installed desktop. Its installer fixture uses the supported offline mirror fallback to isolate release packages from changing Ubuntu security updates. |
+
+Full uses the generic kernel and omits optional server-specific firmware from the original DVD. A successful VM install validates the OS and packaging. Physical hardware, individual streaming services, remote-control pairing and DRM playback retain their own acceptance checks. The versioned offline image includes the browser. Local interaction and first login work offline, while provider web content and new security fixes require connectivity.
 
 ## Purpose and audience
 
@@ -22,7 +36,7 @@ The original project brief describes a Fedora Silverblue and Electron prototype.
 
 **Resource target.** Minimize work done by the home screen when idle. It reuses a rendered Cairo surface until the hero size changes and updates the clock once a second. Each open browser profile can have its own browser processes and memory cost. Idle RSS, time-to-Home, resume latency and 4K frame rate have no published measurements yet. Record measurements with the display mode, GPU, kernel, browser and number of open apps.
 
-## Installer and boot
+## Installer and boot in the original preview
 
 | Stage | Implementation | What passes to the next stage |
 | --- | --- | --- |
@@ -82,6 +96,7 @@ Reference input is keyboard or a remote that sends keyboard events. Apple TV 4K 
 | `/etc/lightdm/lightdm.conf.d/60-boxos-frostline.conf` | Appliance-specific autologin settings |
 | `/usr/share/plymouth/themes/frostline/` | Startup artwork script and theme metadata |
 | `$XDG_CONFIG_HOME/boxos-frostline/apps.json` | TV account's custom web apps. Normally under `~/.config`. Each entry contains a display name and HTTPS URL. The current shell writes to a temporary file and renames it |
+| `~/.config/frostline/firefox/<id>/` | Firefox profile for a single TV tile in the single-file release |
 | `~/snap/chromium/common/frostline/<id>/` | Persistent Chromium profile in a Snap-writable location |
 | `~/.config/frostline/<id>/` | Chrome-family profile for the Chrome executable path |
 | `/var/log/installer/`, system journal, TV home `.xsession-errors` | Diagnostic information for installer, first boot and graphical session |
@@ -103,7 +118,7 @@ Package upgrades replace the package-owned shell files. Running the normal packa
 | Streaming | Catalog URLs, launch arguments and resume selection logic are covered | Actual provider login, DRM playback, resolution, audio sync and provider-specific Back behavior |
 | Hardware | No physical TV box or remote was available for the initial work | Measure device-specific input, output, timing and memory |
 
-The [installer build history](https://github.com/asherpereira/BoxOS_Frostline/actions/workflows/installer.yml) contains the downloadable ISO and checksum. The [installed-session verification history](https://github.com/asherpereira/BoxOS_Frostline/actions/workflows/installed-session.yml) contains the guest serial logs. A successful install test prints `Frostline first boot passed for <account>` after finding the shell window. Inspect `install.log` and `first-boot.log` to locate failures. The VM-only cloud-init seed copies the production late commands and supplies a disposable identity and disk layout. The seed and its test service are never included in the production ISO.
+The current ISOs are on [Releases](https://github.com/asherpereira/BoxOS_Frostline/releases/tag/v0.1.0-preview.2). For the earlier preview, the [installer build history](https://github.com/asherpereira/BoxOS_Frostline/actions/workflows/installer.yml) contains the downloadable ISO and checksum. The [installed-session verification history](https://github.com/asherpereira/BoxOS_Frostline/actions/workflows/installed-session.yml) contains the guest serial logs. A successful install test prints `Frostline first boot passed for <account>` after finding the shell window. Inspect `install.log` and `first-boot.log` to locate failures. The VM-only cloud-init seed copies the production late commands and supplies a disposable identity and disk layout. The seed and its test service are never included in the production ISO.
 
 ### Next milestones and acceptance criteria
 
@@ -112,7 +127,7 @@ The [installer build history](https://github.com/asherpereira/BoxOS_Frostline/ac
 3. **Remote and controller layer.** Collect Linux input events from the actual Apple TV remote and one generic gamepad. Specify direction, select, Back, Home and media keys. Test wake, reconnect, long presses and global Home in a provider window.
 4. **TV-native settings.** Replace the most-used external dialogs in order of observed friction. A Wi-Fi screen should list signals and active network, accept a passphrase, show errors and restore the tile's focus. Display changes need a timed revert control. Audio needs a test tone and explicit active output.
 5. **Library and visual polish.** Add app removal and reorder with persistent unique IDs. If adding a content feed, choose a licensed data source and define cache expiry, offline behavior and provider deep links first. Use permission-cleared logos and artwork. Extend profiles only after defining which browser data they isolate.
-6. **Distribution and updates.** Decide on project licensing, distribution naming, release signing, image hosting and an update/rollback mechanism. Build an offline installer if target machines need one. Document arm64 as a separate target with its own boot and hardware acceptance tests.
+6. **Distribution and updates.** Decide on project licensing, distribution naming, release signing, image hosting and an update/rollback mechanism. Maintain offline installation and preserve the boot files used by released Net images. Document arm64 as a separate target with its own boot and hardware acceptance tests.
 
 Spotify customization, Beautiful Lyrics, RPM packaging and deployment to a friend's server came from the early prototype brief. The first Ubuntu release uses Spotify Web and Debian packages. Those integrations, as well as server deployment, each need an owner and a scoped use case before implementation.
 
