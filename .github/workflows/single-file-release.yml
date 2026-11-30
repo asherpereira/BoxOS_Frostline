@@ -42,12 +42,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sudo scripts/prepare-net-payload "dist/$FULL" dist
-          sudo chown -R "$USER:" dist
+          released=$(gh release view "$TAG" --json assets --jq '.assets[].name')
           for asset in frostline-netboot.vmlinuz frostline-netboot.initrd; do
-            if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fxq "$asset"; then
-              gh release download "$TAG" -p "$asset" -D dist --clobber
+            if grep -Fxq "$asset" <<< "$released"; then
+              gh release download "$TAG" -p "$asset" -D dist
             else
+              if [[ ! -s dist/generated/$asset ]]; then
+                sudo scripts/prepare-net-payload "dist/$FULL" dist/generated
+              fi
+              cp "dist/generated/$asset" "dist/$asset"
               gh release upload "$TAG" "dist/$asset#Net boot component (automatic download)"
             fi
           done
