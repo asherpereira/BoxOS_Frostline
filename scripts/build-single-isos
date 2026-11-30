@@ -6,38 +6,44 @@ mode=${1:?Use full or net}
 base=$(realpath "${2:?Pass the pinned Ubuntu server ISO}")
 dest=$(realpath -m "${3:-$root/dist}")
 mkdir -p "$dest"
+full=BoxOS-Frostline-0.1.0-amd64-Full.iso
+net=BoxOS-Frostline-0.1.0-amd64-Net.iso
+case $mode in
+    net)
+        "$root/scripts/prepare-net-payload" "$dest/$full" "$dest"
+        exec "$root/scripts/build-micro-net" "$dest/$net"
+        ;;
+    full) ;;
+    *) echo "Unknown build mode $mode" >&2; exit 1 ;;
+esac
 work=$(mktemp -d "$dest/.media.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 media="$work/tree"
 mkdir -p "$media"/{casper,boot/grub}
 printf '%s  %s\n' 97f3d7ffb032c3eb3b23d2c8be9cc76e60c2c1f2c0146ba5ba9fe01cafae0fd8 "$base" | sha256sum -c -
 extract() { xorriso -osirrox on -indev "$base" -extract "$1" "$2" -end; }
-full=BoxOS-Frostline-0.1.0-amd64-Full.iso
-net=BoxOS-Frostline-0.1.0-amd64-Net.iso
-url="https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.1.0-preview.2/$full"
 extract /md5sum.txt "$work/old.md5"
 extract /casper/vmlinuz "$media/casper/vmlinuz"
 extract /casper/initrd "$media/casper/initrd"
 cp "$root/installer/media/full.yaml" "$media/autoinstall.yaml"
-if [[ $mode == full ]]; then
-    [[ $(id -u) == 0 ]] || { echo 'Root is required to preserve SquashFS ownership and whiteouts.' >&2; exit 1; }
-    out=$full
-    args=''
-    boot_title='Install boxOS Frostline (Full)'
-    common=ubuntu-server-minimal.ubuntu-server
-    for layer in ubuntu-server-minimal "$common" "$common.installer.generic"; do
-        extract "/casper/$layer.squashfs" "$media/casper/$layer.squashfs"
-    done
-    "$root/installer/media/make-pool" "$work" "$media"
-    extract "/casper/$common.installer.squashfs" "$work/live.sq"
-    unsquashfs -no-progress -d "$work/live" "$work/live.sq"
-    # Dedicated switch/server GPU firmware is unnecessary for the VM installer.
-    # Keep generic graphics and wireless firmware in the live environment.
-    rm -rf "$work/live/usr/lib/firmware/"{nvidia,mrvl/prestera,mellanox,qcom,netronome}
-    install -Dm644 "$work/extra/etc/apt/trusted.gpg.d/frostline-media.gpg" "$work/live/etc/apt/trusted.gpg.d/frostline-media.gpg"
-    mksquashfs "$work/live" "$media/casper/$common.installer.squashfs" -noappend -no-progress -comp xz -b 1M -processors 3
-    mksquashfs "$work/extra" "$media/casper/$common.frostline.squashfs" -noappend -no-progress -comp xz
-    cat > "$media/casper/install-sources.yaml" <<SOURCES
+[[ $(id -u) == 0 ]] || { echo 'Root is required to preserve SquashFS ownership and whiteouts.' >&2; exit 1; }
+out=$full
+args=''
+boot_title='Install boxOS Frostline (Full)'
+common=ubuntu-server-minimal.ubuntu-server
+for layer in ubuntu-server-minimal "$common" "$common.installer.generic"; do
+    extract "/casper/$layer.squashfs" "$media/casper/$layer.squashfs"
+done
+"$root/installer/media/make-pool" "$work" "$media"
+extract "/casper/$common.installer.squashfs" "$work/live.sq"
+unsquashfs -no-progress -d "$work/live" "$work/live.sq"
+# Dedicated switch/server GPU firmware is unnecessary for the VM installer.
+# Keep generic graphics and wireless firmware in the live environment.
+rm -rf "$work/live/usr/lib/firmware/"{nvidia,mrvl/prestera,mellanox,qcom,netronome}
+install -Dm644 "$work/extra/etc/apt/trusted.gpg.d/frostline-media.gpg" "$work/live/etc/apt/trusted.gpg.d/frostline-media.gpg"
+mksquashfs "$work/live" "$media/casper/$common.installer.squashfs" -noappend -no-progress -comp xz -b 1M -processors 3
+mksquashfs "$work/extra" "$media/casper/$common.frostline.squashfs" -noappend -no-progress -comp xz
+cat > "$media/casper/install-sources.yaml" <<SOURCES
 - id: frostline
   default: true
   name: {en: boxOS Frostline}
@@ -48,15 +54,7 @@ if [[ $mode == full ]]; then
   variant: server
   locale_support: none
 SOURCES
-    cp "$root/installer/media/install-offline" "$media/frostline/"
-else
-    [[ $mode == net ]] || { echo "Unknown build mode $mode" >&2; exit 1; }
-    out=$net
-    args="ip=dhcp iso-url=$url cloud-config-url=/dev/null"
-    boot_title='Install boxOS Frostline (Network)'
-    digest=$(sha256sum "$dest/$full" | cut -d' ' -f1)
-    "$root/installer/media/net-initrd" "$media/casper/initrd" "$work" "$digest"
-fi
+cp "$root/installer/media/install-offline" "$media/frostline/"
 for cfg in grub.cfg loopback.cfg; do
     scan=''
     if [[ $cfg == loopback.cfg ]]; then scan='iso-scan/filename=${iso_path}'; fi
