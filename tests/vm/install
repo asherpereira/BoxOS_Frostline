@@ -5,9 +5,9 @@ image=$(realpath "${1:?Pass a Frostline iso}")
 mode=${2:-online}
 case $mode in
     online) nic=(-nic user,model=virtio-net-pci); ram=3072 ;;
-    offline) nic=(-nic none); ram=3072 ;;
+    offline|offline-usb) nic=(-nic none); ram=3072 ;;
     net) nic=(-nic user,model=virtio-net-pci); ram=6144 ;;
-    *) echo 'Use online, offline or net.' >&2; exit 1 ;;
+    *) echo 'Use online, offline, offline-usb or net.' >&2; exit 1 ;;
 esac
 root=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d)
@@ -72,10 +72,17 @@ qemu-img create -q -f qcow2 "$work/guest.qcow2" 20G
 args=(-machine accel=kvm:tcg -cpu max -m "$ram" -smp 2 -display none -no-reboot
       -drive "if=virtio,format=qcow2,file=$work/guest.qcow2"
       "${nic[@]}")
+media=(-drive "file=$image,media=cdrom,readonly=on")
+if [[ $mode == offline-usb ]]; then
+    media=(-device qemu-xhci -drive "if=none,id=stick,file=$image,format=raw,readonly=on"
+           -device usb-storage,drive=stick,removable=on)
+    # Exercise a saved copy years after release, with no network time or mirror.
+    args+=(-rtc base=2035-01-01T12:00:00,clock=vm)
+fi
 # Direct kernel boot supplies the test-only command line. The actual target
 # package and installer late commands still come from the release image.
 timeout 45m qemu-system-x86_64 "${args[@]}" \
-    -drive "file=$image,media=cdrom,readonly=on" \
+    "${media[@]}" \
     -drive "file=$work/seed.iso,media=cdrom,readonly=on" \
     -kernel "$work/vmlinuz" -initrd "$work/initrd" \
     -append "autoinstall ds=nocloud console=ttyS0,115200n8 $boot_args ---" \
