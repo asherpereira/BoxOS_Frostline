@@ -1,0 +1,43 @@
+#!/usr/bin/python3
+"""Build deterministic, checksum-addressed GTK app downloads."""
+import argparse
+import hashlib
+import json
+import shutil
+from pathlib import Path
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+root = Path(__file__).resolve().parents[1]
+p = argparse.ArgumentParser()
+p.add_argument("output", type=Path)
+p.add_argument("--check", action="store_true")
+args = p.parse_args()
+args.output.mkdir(parents=True, exist_ok=True)
+apps = []
+for key, name, desc, icon in (
+    ("fl-gallery", "Gallery", "Browse photos from your Pictures folder with the remote.", "folder-pictures-symbolic"),
+    ("fl-timer", "Timer", "Set, pause and resume a full-screen countdown.", "alarm-symbolic"),
+):
+    asset = args.output / f"{key}-1.0.0.pyz"
+    with ZipFile(asset, "w") as z:
+        info = ZipInfo("__main__.py", (2026, 1, 1, 0, 0, 0))
+        z.writestr(info, (root / "store/apps" / key / "__main__.py").read_bytes(), compress_type=ZIP_DEFLATED)
+    apps.append(dict(id=key, version="1.0.0", release="v0.2.0", name=name, description=desc,
+                     icon=icon, size=asset.stat().st_size, sha256=hashlib.sha256(asset.read_bytes()).hexdigest()))
+mirror = root / "store/packages"
+for app in apps:
+    src = args.output / f"{app['id']}-{app['version']}.pyz"
+    dest = mirror / (app["sha256"] + ".pyz")
+    if args.check:
+        if not dest.exists() or dest.read_bytes() != src.read_bytes():
+            raise SystemExit(f"Catalog mirror differs for {app['id']}")
+    else:
+        mirror.mkdir(exist_ok=True)
+        shutil.copyfile(src, dest)
+data = json.dumps(dict(schema=1, apps=apps), indent=2) + "\n"
+catalog = root / "store/catalog.json"
+if args.check:
+    if catalog.read_text() != data:
+        raise SystemExit("Catalog does not match the app downloads")
+else:
+    catalog.write_text(data)

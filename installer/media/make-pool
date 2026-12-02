@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Create the signed, image-local package repository. Run on Ubuntu 24.04 amd64.
+set -euo pipefail
+work=$1
+media=$2
+root=$(cd "$(dirname "$0")/../.." && pwd)
+aptroot="$work/apt"
+pool="$media/pool/main"
+mkdir -p "$aptroot"/{lists/partial,archives/partial,empty} "$pool" "$media/frostline"
+cat > "$aptroot/sources.list" <<SOURCES
+deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble main restricted universe
+deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble-updates main restricted universe
+deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://security.ubuntu.com/ubuntu noble-security main restricted universe
+SOURCES
+cat > "$aptroot/config" <<CONFIG
+Dir::Etc::parts "$aptroot/empty";
+Dir::Etc::main "/dev/null";
+Dir::Etc::sourcelist "$aptroot/sources.list";
+Dir::Etc::sourceparts "$aptroot/empty";
+Dir::Etc::preferencesparts "$aptroot/empty";
+Dir::State::status "$aptroot/status";
+Dir::State::lists "$aptroot/lists";
+Dir::Cache::archives "$aptroot/archives";
+Dir::Cache::pkgcache "";
+Dir::Cache::srcpkgcache "";
+APT::Architecture "amd64";
+APT::Sandbox::User "root";
+Acquire::Retries "3";
+Acquire::Languages "none";
+CONFIG
+# The Ubuntu source layer contains the complete dpkg status of the installed base.
+unsquashfs -cat "$media/casper/ubuntu-server-minimal.ubuntu-server.squashfs" var/lib/dpkg/status > "$aptroot/status"
+if [[ -n ${FROSTLINE_PACKAGE:-} ]]; then
+    install -m644 "$FROSTLINE_PACKAGE" "$media/frostline/boxos-frostline.deb"
+else
+    "$root/scripts/package" "$media/frostline/boxos-frostline.deb"
+fi
+(
+    export APT_CONFIG="$aptroot/config"
+    apt-get update
+    kernel=$(apt-cache depends linux-image-virtual | awk '/Depends: linux-image-[0-9]/ {print $2; exit}')
+    [[ $kernel == linux-image-*-generic ]]
+    echo "${kernel/linux-image-/linux-modules-extra-}" > "$media/frostline/extra-modules"
+    for boot in grub-pc grub-efi-amd64; do
+        apt-get --download-only --no-install-recommends -y install "$boot" \
+            efibootmgr linux-image-virtual "$(cat "$media/frostline/extra-modules")" "$media/frostline/boxos-frostline.deb"
+    done
+    apt-get --download-only --no-install-recommends -y install shim-signed grub-efi-amd64-signed
+    # The Ubuntu installer may request these independently on BIOS or UEFI.
+    (cd "$pool" && apt-get download grub-pc grub-pc-bin grub-common grub2-common \
+        grub-efi-amd64 grub-efi-amd64-bin grub-efi-amd64-signed shim-signed efibootmgr)
+)
+mv "$aptroot"/archives/*.deb "$pool/"
+mv "$media/frostline/boxos-frostline.deb" "$pool/boxos-frostline.deb"
+for component in main restricted; do
+    mkdir -p "$media/dists/noble/$component/binary-amd64"
+done
+cd "$media"
+dpkg-scanpackages pool /dev/null > dists/noble/main/binary-amd64/Packages
+: > dists/noble/restricted/binary-amd64/Packages
+for index in dists/noble/*/binary-amd64/Packages; do gzip -nk "$index"; done
+apt-ftparchive -o APT::FTPArchive::Release::Origin=Frostline \
+    -o APT::FTPArchive::Release::Suite=noble -o APT::FTPArchive::Release::Codename=noble \
+    -o APT::FTPArchive::Release::Architectures=amd64 \
+    -o 'APT::FTPArchive::Release::Components=main restricted' release dists/noble > "$work/Release"
+mv "$work/Release" dists/noble/
+# The image trusts this one-time key only while installing from its own media.
+export GNUPGHOME="$work/media-signing"
+install -d -m700 "$GNUPGHOME"
+gpg --batch --passphrase '' --quick-generate-key 'Frostline installation media' rsa2048 sign 0
+gpg --batch --detach-sign -o dists/noble/Release.gpg dists/noble/Release
+gpg --batch --clearsign -o dists/noble/InRelease dists/noble/Release
+mkdir -p "$work/extra/etc/apt/trusted.gpg.d"
+gpg --export > "$work/extra/etc/apt/trusted.gpg.d/frostline-media.gpg"

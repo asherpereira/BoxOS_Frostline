@@ -1,0 +1,79 @@
+name: Build and test Full and Network ISOs
+on:
+  push:
+    branches: ['release/0.1.0-preview.2']
+permissions:
+  contents: write
+concurrency: frostline-single-file-release
+env:
+  FULL: BoxOS-Frostline-0.1.0-amd64-Full.iso
+  NET: BoxOS-Frostline-0.1.0-amd64-Net.iso
+  TAG: v0.1.0-preview.2
+jobs:
+  media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 115
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Install build and VM tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y xorriso squashfs-tools initramfs-tools-core cpio apt-utils dpkg-dev qemu-system-x86 qemu-utils seabios ovmf tesseract-ocr tesseract-ocr-eng isolinux syslinux-common syslinux-utils genisoimage mtools liblzma-dev python3-yaml python3-gi-cairo gir1.2-gtk-3.0 xvfb xauth dbus-x11
+          /usr/bin/python3 -m unittest discover -s tests -v
+          xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- /usr/bin/python3 tests/shell_smoke.py
+      - name: Retrieve the released Full ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          gh release download "$TAG" -p "$FULL" -p "$FULL.sha256" -D dist
+          (cd dist && sha256sum -c "$FULL.sha256")
+      - name: Boot the Full ISO as an offline USB on BIOS and UEFI
+        run: |
+          sudo tests/vm/boot-media "dist/$FULL" bios full-usb
+          sudo tests/vm/boot-media "dist/$FULL" uefi full-usb
+      - name: Build a network ISO under 5 MiB
+        run: |
+          scripts/build-micro-net "dist/$NET" > /tmp/frostline-ipxe-build.log 2>&1 || { tail -80 /tmp/frostline-ipxe-build.log; exit 1; }
+          ls -lh "dist/$NET"
+          xorriso -indev "dist/$NET" -report_el_torito plain -report_system_area plain
+      - name: Prepare versioned network boot components
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          released=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          for asset in frostline-netboot.vmlinuz frostline-netboot.initrd; do
+            if grep -Fxq "$asset" <<< "$released"; then
+              gh release download "$TAG" -p "$asset" -D dist
+            else
+              if [[ ! -s dist/generated/$asset ]]; then
+                sudo scripts/prepare-net-payload "dist/$FULL" dist/generated
+              fi
+              cp "dist/generated/$asset" "dist/$asset"
+              gh release upload "$TAG" "dist/$asset#Net boot component (automatic download)"
+            fi
+          done
+      - name: Boot the tiny release media via GitHub on BIOS and UEFI
+        run: |
+          sudo tests/vm/boot-media "dist/$NET" bios network
+          sudo tests/vm/boot-media "dist/$NET" uefi network
+      - name: Install the GitHub payload and verify the TV home after reboot
+        env:
+          VM_LOG_DIR: ${{ github.workspace }}/dist/net-logs
+          NET_PAYLOAD_DIR: ${{ github.workspace }}/dist
+          FULL_MEDIA: ${{ github.workspace }}/dist/BoxOS-Frostline-0.1.0-amd64-Full.iso
+        run: sudo --preserve-env=VM_LOG_DIR,NET_PAYLOAD_DIR,FULL_MEDIA tests/vm/install "dist/$NET" net
+      - name: Publish verified Network ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" "dist/$NET" "dist/$NET.sha256"
+          gh release edit "$TAG" --notes-file installer/media/release-both.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vm-verification
+          path: dist/*-logs/
+          if-no-files-found: ignore
+          retention-days: 14

@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Pinned upstream binaries for the complete offline target and upgrade package.
+set -euo pipefail
+dest=${1:?Pass the package root}
+cache=${FROSTLINE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/frostline}
+mkdir -p "$cache" "$dest/opt/frostline/chromium" "$dest/opt/frostline/stremio" "$dest/usr/share/doc/boxos-frostline"
+fetch() {
+    local path=$1 digest=$2 url=$3 tmp
+    if ! printf '%s  %s\n' "$digest" "$path" | sha256sum -c --status; then
+        tmp=$(mktemp "$cache/fetch.XXXXXX")
+        if ! curl -fLsS --retry 3 "$url" -o "$tmp" || ! printf '%s  %s\n' "$digest" "$tmp" | sha256sum -c --status; then
+            rm -f "$tmp"; return 1
+        fi
+        mv "$tmp" "$path"
+    fi
+}
+ver=158.0.8127.88-1
+browser="$cache/chromium-$ver.tar.xz"
+stremio="$cache/stremio-0.1.22.deb"
+fetch "$browser" 96e14c5b5d89fb64730b7d1a42f5df7c9c1f5f863661a97c5db3a84c6d1c4dc6 "https://github.com/ungoogled-software/ungoogled-chromium-portablelinux/releases/download/$ver/ungoogled-chromium-${ver}-x86_64_linux.tar.xz"
+fetch "$stremio" fcbab342fcd8990312b400698ae85f9c87aed0326a0da0168c1ddba18c39a415 https://github.com/Stremio/stremio-service/releases/download/v0.1.22/stremio-service_amd64.deb
+tar xJf "$browser" --strip-components=1 --exclude='*/chromedriver' -C "$dest/opt/frostline/chromium"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+dpkg-deb -x "$stremio" "$tmp"
+for file in stremio-runtime server.js ffmpeg ffprobe; do
+    mv "$tmp/usr/share/stremio-service/$file" "$dest/opt/frostline/stremio/"
+done
+install -m644 "$tmp/usr/share/licenses/stremio-service/LICENSE.md" "$dest/usr/share/doc/boxos-frostline/Stremio-LICENSE"
+# Upstream defaults to wildcard HTTP listeners. Bind its local control interfaces
+# explicitly while preserving external video and addon connections.
+python3 - "$dest/opt/frostline/stremio/server.js" <<'PY'
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+source = path.read_text()
+for old, new in [
+    ('server.listen(port), server.on("error"', 'server.listen(port, "127.0.0.1"), server.on("error"'),
+    ('console.warn(err), server.listen(port))', 'console.warn(err), server.listen(port, "127.0.0.1"))'),
+    ('cb() : server.listen(port, (() =>', 'cb() : server.listen(port, "127.0.0.1", (() =>'),
+    ('https.createServer(app)).listen(12470)', 'https.createServer(app)).listen(12470, "127.0.0.1")'),
+]:
+    if source.count(old) != 1:
+        raise SystemExit("Unexpected Stremio listener implementation")
+    source = source.replace(old, new)
+path.write_text(source)
+PY

@@ -1,0 +1,113 @@
+name: Frostline 0.2 release
+on:
+  push:
+    branches: ['release/0.2']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: frostline-release-02
+  cancel-in-progress: true
+env:
+  TAG: v0.2.0
+  FULL: BoxOS-Frostline-0.2.0-amd64-Full.iso
+  NET: BoxOS-Frostline-0.2.0-amd64-Net.iso
+  PKG: boxos-frostline_0.2.0_amd64.deb
+jobs:
+  interface:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-gi python3-gi-cairo gir1.2-gtk-3.0 fonts-roboto xvfb xauth dbus-x11
+          /usr/bin/python3 -m unittest discover -s tests -v
+          scripts/package-store dist --check
+          xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- /usr/bin/python3 tests/shell_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tv-screens
+          path: dist/screens
+  media:
+    needs: interface
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Prepare tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y xorriso squashfs-tools initramfs-tools-core cpio apt-utils dpkg-dev qemu-system-x86 qemu-utils seabios ovmf tesseract-ocr tesseract-ocr-eng isolinux syslinux-common syslinux-utils genisoimage mtools liblzma-dev python3-yaml
+          mkdir -p dist
+          scripts/package-store dist --check
+      - name: Build the upgrade package and offline installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release download "$TAG" -p "$PKG" -p "$FULL" -p "$FULL.sha256" -D dist
+            (cd dist && sha256sum -c "$FULL.sha256")
+          else
+            scripts/package "dist/$PKG"
+            sudo env FROSTLINE_PACKAGE="$PWD/dist/$PKG" scripts/build-iso
+          fi
+          sudo chown -R "$USER:" dist
+          scripts/verify-iso "dist/$FULL"
+      - name: Verify offline USB, Chromium, Stremio and installed Home
+        env:
+          VM_LOG_DIR: ${{ github.workspace }}/dist/offline-logs
+        run: |
+          sudo tests/vm/boot-media "dist/$FULL" bios full-usb
+          sudo tests/vm/boot-media "dist/$FULL" uefi full-usb
+          sudo --preserve-env=VM_LOG_DIR tests/vm/install "dist/$FULL" offline-usb
+      - name: Publish the verified offline release and app downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            (cd dist && sha256sum "$PKG" > "$PKG.sha256")
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Frostline 0.2.0" --notes-file installer/media/release.md "dist/$PKG" "dist/$PKG.sha256" "dist/$FULL" "dist/$FULL.sha256" dist/*.pyz
+            gh release edit "$TAG" --draft=false --latest
+          fi
+      - name: Build the network installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          scripts/build-micro-net "dist/$NET" >/tmp/net-build.log 2>&1 || { tail -80 /tmp/net-build.log; exit 1; }
+          released=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          for asset in frostline-netboot.vmlinuz frostline-netboot.initrd; do
+            if grep -Fxq "$asset" <<< "$released"; then
+              gh release download "$TAG" -p "$asset" -D dist
+            else
+              if [[ ! -s dist/generated/$asset ]]; then sudo scripts/prepare-net-payload "dist/$FULL" dist/generated; fi
+              cp "dist/generated/$asset" "dist/$asset"
+              gh release upload "$TAG" "dist/$asset"
+            fi
+          done
+      - name: Network boot, install and first login
+        env:
+          VM_LOG_DIR: ${{ github.workspace }}/dist/net-logs
+          NET_PAYLOAD_DIR: ${{ github.workspace }}/dist
+          FULL_MEDIA: ${{ github.workspace }}/dist/BoxOS-Frostline-0.2.0-amd64-Full.iso
+        run: |
+          sudo tests/vm/boot-media "dist/$NET" bios network
+          sudo tests/vm/boot-media "dist/$NET" uefi network
+          sudo --preserve-env=VM_LOG_DIR,NET_PAYLOAD_DIR,FULL_MEDIA tests/vm/install "dist/$NET" net
+      - name: Publish the verified network installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$TAG" --json assets --jq '.assets[].name' | grep -Fxq "$NET"; then
+            gh release upload "$TAG" "dist/$NET" "dist/$NET.sha256"
+          fi
+          gh release edit "$TAG" --notes-file installer/media/release-both.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vm-verification
+          path: dist/*-logs/
+          retention-days: 14

@@ -1,21 +1,23 @@
 #!/bin/bash
-# Only copied into the disposable verification guest by tests/vm/install.
+# This file is injected only into the disposable acceptance guest.
 set -eu
 account=$(cat /var/lib/boxos-frostline/tv-account)
 for ((attempt=0; attempt<180; attempt++)); do
-    if runuser -u "$account" -- env DISPLAY=:0 XAUTHORITY="/home/$account/.Xauthority" \
-            wmctrl -l 2>/dev/null | grep -Fq 'boxOS Frostline'; then
-        echo "Frostline first boot passed for $account" > /dev/ttyS0
+    if runuser -u "$account" -- env DISPLAY=:0 XAUTHORITY="/home/$account/.Xauthority" wmctrl -l 2>/dev/null | grep -Fq 'boxOS Frostline'; then
+        exec > /dev/ttyS0 2>&1
+        trap 'echo FROSTLINE_RUNTIME_CHECK_FAILED; systemctl --no-block poweroff' ERR
+        systemctl is-active frostline-stremio.service
+        python3 -c 'import json, urllib.request; print("Stremio", sorted(json.load(urllib.request.urlopen("http://127.0.0.1:11470/settings", timeout=8)))[:5])'
+        /opt/frostline/chromium/chrome --version
+        output=$(timeout 100 runuser -u "$account" -- /opt/frostline/chromium/chrome --headless --disable-gpu --disable-dev-shm-usage --no-first-run --user-data-dir="/home/$account/.cache/frostline/acceptance-chromium" --dump-dom 'data:text/html,<title>Frostline-browser-ready</title>')
+        grep -q '<title>Frostline-browser-ready</title>' <<< "$output"
+        rm -rf "/home/$account/.cache/frostline/acceptance-chromium"
+        echo "Frostline first boot passed for $account"
         systemctl --no-block poweroff
         exit 0
     fi
     sleep 2
 done
-{
-    echo 'Frostline first boot failed'
-    systemctl status lightdm --no-pager || true
-    journalctl -b -u lightdm --no-pager | tail -35
-    tail -35 "/home/$account/.xsession-errors" || true
-} > /dev/ttyS0 2>&1
+systemctl status lightdm --no-pager > /dev/ttyS0 || true
 systemctl --no-block poweroff
 exit 1

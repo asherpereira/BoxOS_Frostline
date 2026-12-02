@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+full=$(realpath "${1:?Pass the released Full ISO}")
+out=$(realpath -m "${2:?Pass the output directory}")
+mkdir -p "$out"
+work=$(mktemp -d "$out/.net-payload.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+xorriso -osirrox on -indev "$full" -extract /casper/vmlinuz "$work/kernel" -extract /casper/initrd "$work/ramdisk"
+digest=$(sha256sum "$full" | cut -d' ' -f1)
+"$root/installer/media/net-initrd" "$work/ramdisk" "$work" "$digest"
+mv "$work/kernel" "$out/frostline-netboot.vmlinuz"
+mv "$work/ramdisk" "$out/frostline-netboot.initrd"

@@ -10,6 +10,7 @@ on:
       - 'scripts/**'
       - 'packaging/**'
       - 'tests/**'
+      - 'store/**'
       - '.github/workflows/installer.yml'
   pull_request:
     branches: [main]
@@ -24,19 +25,20 @@ jobs:
       - name: Install build and test tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xorriso dpkg-dev python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-yaml xvfb xauth dbus-x11
+          sudo apt-get install -y --no-install-recommends xorriso dpkg-dev squashfs-tools apt-utils initramfs-tools-core cpio fonts-roboto python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-yaml xvfb xauth dbus-x11
       - name: Test TV shell
         run: |
           /usr/bin/python3 -m unittest discover -s tests -v
           xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- /usr/bin/python3 tests/shell_smoke.py
       - name: Build and resolve the Debian package
         run: |
+          scripts/package-store dist --check
           scripts/package
           apt-get -s --no-install-recommends install "$PWD/dist/boxos-frostline.deb"
       - name: Assemble and inspect BIOS and UEFI installer
         run: |
-          scripts/build-iso
-          scripts/verify-iso dist/BoxOS-Frostline-0.1.0-amd64.iso
+          sudo env FROSTLINE_PACKAGE="$PWD/dist/boxos-frostline.deb" scripts/build-iso
+          scripts/verify-iso dist/BoxOS-Frostline-0.2.0-amd64-Full.iso
       - name: Upload installer and checksum
         uses: actions/upload-artifact@v4
         with:

@@ -1,5 +1,4 @@
 #!/bin/sh
+# Compatibility with 0.1 appliances that already enabled boxos-browser.service.
 set -eu
-if ! snap list chromium >/dev/null 2>&1; then
-    snap install chromium
-fi
+test -x /opt/frostline/chromium/chrome

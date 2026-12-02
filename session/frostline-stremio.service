@@ -1,0 +1,21 @@
+[Unit]
+Description=Frostline local Stremio streaming server
+After=network.target
+[Service]
+DynamicUser=yes
+StateDirectory=frostline-stremio
+Environment=APP_PATH=/var/lib/frostline-stremio
+Environment=HOME=/var/lib/frostline-stremio
+Environment=CASTING_DISABLED=1
+Environment=FFMPEG_BIN=/opt/frostline/stremio/ffmpeg
+Environment=FFPROBE_BIN=/opt/frostline/stremio/ffprobe
+WorkingDirectory=/var/lib/frostline-stremio
+ExecStart=/opt/frostline/stremio/stremio-runtime /opt/frostline/stremio/server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+[Install]
+WantedBy=multi-user.target

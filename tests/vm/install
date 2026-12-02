@@ -2,16 +2,35 @@
 # The only writable disk passed to QEMU is a newly allocated temporary image.
 set -euo pipefail
 image=$(realpath "${1:?Pass a Frostline iso}")
+mode=${2:-online}
+case $mode in
+    online) nic=(-nic user,model=virtio-net-pci); ram=3072 ;;
+    offline|offline-usb) nic=(-nic none); ram=3072 ;;
+    net) nic=(-nic user,model=virtio-net-pci); ram=6144 ;;
+    *) echo 'Use online, offline, offline-usb or net.' >&2; exit 1 ;;
+esac
 root=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 logdir="${VM_LOG_DIR:-$root/dist/vm-logs}"
 mkdir -p "$work/seed" "$logdir"
-xorriso -osirrox on -indev "$image" \
-    -extract /casper/vmlinuz "$work/vmlinuz" -extract /casper/initrd "$work/initrd" \
-    -extract /autoinstall.yaml "$work/production.yaml"
+boot_args=""
+if [[ $mode == net && -n ${NET_PAYLOAD_DIR:-} ]]; then
+    cp "$NET_PAYLOAD_DIR/frostline-netboot.vmlinuz" "$work/vmlinuz"
+    cp "$NET_PAYLOAD_DIR/frostline-netboot.initrd" "$work/initrd"
+    xorriso -osirrox on -indev "${FULL_MEDIA:?Pass the released Full ISO}" -extract /autoinstall.yaml "$work/production.yaml"
+    boot_args="ip=dhcp iso-url=https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.2.0/BoxOS-Frostline-0.2.0-amd64-Full.iso cloud-config-url=/dev/null"
+else
+    xorriso -osirrox on -indev "$image" \
+        -extract /casper/vmlinuz "$work/vmlinuz" -extract /casper/initrd "$work/initrd" \
+        -extract /autoinstall.yaml "$work/production.yaml" -extract /boot/grub/grub.cfg "$work/grub.cfg"
+    if [[ $mode == net ]]; then
+        boot_args=$(sed -n 's|^[[:space:]]*linux /casper/vmlinuz \(.*\) ---$|\1|p' "$work/grub.cfg")
+        [[ $boot_args == *"iso-url=https://github.com/asherpereira/BoxOS_Frostline/releases/download/"* ]]
+    fi
+fi
 cp "$root/tests/vm/"first-boot-check{,.service} "$work/seed/"
-/usr/bin/python3 - "$work" <<'PY'
+/usr/bin/python3 - "$work" "$mode" <<'PY'
 import sys
 from pathlib import Path
 import yaml
@@ -20,11 +39,23 @@ work = Path(sys.argv[1])
 cfg = yaml.safe_load((work / "production.yaml").read_text())
 ai = cfg["autoinstall"]
 del ai["interactive-sections"]
+if sys.argv[2] == "net":
+    # Test a guest with GitHub access and no available Ubuntu mirror. Subiquity
+    # uses its shipping offline fallback after the release has been downloaded.
+    ai["apt"]["mirror-selection"] = {"primary": [{"uri": "http://127.0.0.1:9/ubuntu"}]}
 ai["identity"] = {"realname": "VM verifier", "username": "vmadmin",
                   "hostname": "frostline-test", "password": "!"}
 ai["storage"] = {"layout": {"name": "direct"}}
 ai["shutdown"] = "poweroff"
 ai["early-commands"] = ["mkdir -p /run/frostline-test", "mount -o ro LABEL=CIDATA /run/frostline-test"]
+ai["error-commands"] = [
+    "echo FROSTLINE_TEST_INSTALL_FAILED > /dev/ttyS0",
+    "tail -85 /var/log/installer/frostline-offline.log > /dev/ttyS0 2>&1 || true",
+    "tail -150 /var/log/installer/curtin-install.log > /dev/ttyS0 2>&1 || true",
+    "tail -90 /var/log/installer/subiquity-server-debug.log > /dev/ttyS0 2>&1 || true",
+    "sync",
+    "poweroff -f",
+]
 ai["late-commands"] += [
     "install -d /target/opt/frostline-test",
     "cp /run/frostline-test/first-boot-check /target/opt/frostline-test/",
@@ -36,19 +67,29 @@ ai["late-commands"] += [
 PY
 xorriso -as mkisofs -quiet -V CIDATA -J -r -o "$work/seed.iso" "$work/seed"
 qemu-img create -q -f qcow2 "$work/guest.qcow2" 20G
-accel=tcg
-cpu=max
-if [[ -r /dev/kvm && -w /dev/kvm ]]; then accel=kvm; cpu=host; fi
-args=(-accel "$accel" -cpu "$cpu" -m 3072 -smp 2 -display none -no-reboot
+# Each boot opens /dev/kvm separately. Let QEMU fall back to software
+# emulation if it cannot initialize KVM on either invocation.
+args=(-machine accel=kvm:tcg -cpu max -m "$ram" -smp 2 -display none -no-reboot
       -drive "if=virtio,format=qcow2,file=$work/guest.qcow2"
-      -nic user,model=virtio-net-pci)
+      "${nic[@]}")
+media=(-drive "file=$image,media=cdrom,readonly=on")
+if [[ $mode == offline-usb ]]; then
+    media=(-device qemu-xhci -drive "if=none,id=stick,file=$image,format=raw,readonly=on"
+           -device usb-storage,drive=stick,removable=on)
+    # Exercise a saved copy years after release, with no network time or mirror.
+    args+=(-rtc base=2035-01-01T12:00:00,clock=vm)
+fi
 # Direct kernel boot supplies the test-only command line. The actual target
 # package and installer late commands still come from the release image.
-timeout 30m qemu-system-x86_64 "${args[@]}" \
-    -drive "file=$image,media=cdrom,readonly=on" \
+timeout 45m qemu-system-x86_64 "${args[@]}" \
+    "${media[@]}" \
     -drive "file=$work/seed.iso,media=cdrom,readonly=on" \
     -kernel "$work/vmlinuz" -initrd "$work/initrd" \
-    -append 'autoinstall ds=nocloud console=ttyS0,115200n8 ---' \
+    -append "autoinstall ds=nocloud console=ttyS0,115200n8 $boot_args ---" \
     -serial "file:$logdir/install.log"
-timeout 9m qemu-system-x86_64 "${args[@]}" -boot c -serial "file:$logdir/first-boot.log"
+if grep -aq FROSTLINE_TEST_INSTALL_FAILED "$logdir/install.log"; then
+    tail -160 "$logdir/install.log"
+    exit 1
+fi
+timeout 12m qemu-system-x86_64 "${args[@]}" -boot c -serial "file:$logdir/first-boot.log"
 grep -Fa 'Frostline first boot passed' "$logdir/first-boot.log"

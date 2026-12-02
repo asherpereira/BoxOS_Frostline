@@ -1,0 +1,14 @@
+#!ipxe
+echo BoxOS Frostline network installer
+echo Connect Ethernet to download the installer from GitHub.
+:retry
+dhcp || goto failed
+set base https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.2.0
+imgfree
+kernel ${base}/frostline-netboot.vmlinuz initrd=frostline-netboot.initrd ip=dhcp iso-url=${base}/BoxOS-Frostline-0.2.0-amd64-Full.iso cloud-config-url=/dev/null console=ttyS0,115200n8 console=tty0 --- || goto failed
+initrd --name frostline-netboot.initrd ${base}/frostline-netboot.initrd || goto failed
+boot || goto failed
+:failed
+echo Check Ethernet, DHCP and Internet access. Press any key to retry.
+prompt
+goto retry

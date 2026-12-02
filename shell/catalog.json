@@ -1,7 +1,37 @@
 [
-  {"id":"stremio","name":"Stremio","category":"Film & TV","url":"https://web.stremio.com/","color":"#52349a"},
-  {"id":"netflix","name":"Netflix","category":"Film & TV","url":"https://www.netflix.com/","color":"#730e27"},
-  {"id":"youtube","name":"YouTube","category":"Video","url":"https://www.youtube.com/tv","color":"#a63724"},
-  {"id":"spotify","name":"Spotify","category":"Music","url":"https://open.spotify.com/","color":"#086448"},
-  {"id":"disney","name":"Disney+","category":"Film & TV","url":"https://www.disneyplus.com/","color":"#164f7d"}
+  {
+    "id": "stremio",
+    "name": "Stremio",
+    "category": "Film & TV",
+    "url": "https://web.stremio.com/?streamingServer=http%3A%2F%2F127.0.0.1%3A11470",
+    "color": "#52349a"
+  },
+  {
+    "id": "netflix",
+    "name": "Netflix",
+    "category": "Film & TV",
+    "url": "https://www.netflix.com/",
+    "color": "#730e27"
+  },
+  {
+    "id": "youtube",
+    "name": "YouTube",
+    "category": "Video",
+    "url": "https://www.youtube.com/tv",
+    "color": "#a63724"
+  },
+  {
+    "id": "spotify",
+    "name": "Spotify",
+    "category": "Music",
+    "url": "https://open.spotify.com/",
+    "color": "#086448"
+  },
+  {
+    "id": "disney",
+    "name": "Disney+",
+    "category": "Film & TV",
+    "url": "https://www.disneyplus.com/",
+    "color": "#164f7d"
+  }
 ]
