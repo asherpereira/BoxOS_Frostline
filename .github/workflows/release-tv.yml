@@ -24,6 +24,25 @@ jobs:
           /usr/bin/python3 -m unittest discover -s tests -v
           scripts/package-store dist --check
           xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- /usr/bin/python3 tests/shell_smoke.py
+      - name: Render a page under the installed Chromium confinement policy
+        run: |
+          scripts/media-runtime "$RUNNER_TEMP/browser-stage"
+          sudo install -d /opt/frostline
+          sudo cp -a "$RUNNER_TEMP/browser-stage/opt/frostline/chromium" /opt/frostline/
+          sudo chown -R root:root /opt/frostline/chromium
+          sudo apparmor_parser -r packaging/frostline-chromium.apparmor
+          sudo useradd -m -s /bin/bash tvcheck
+          sudo -u tvcheck -H mkdir -p /home/tvcheck/.cache/frostline/check
+          since=$(date --iso-8601=seconds)
+          set +e
+          timeout -k 4 35 sudo -u tvcheck -H /opt/frostline/chromium/chrome --no-first-run --headless --disable-gpu --disable-dev-shm-usage --user-data-dir=/home/tvcheck/.cache/frostline/check --dump-dom 'data:text/html,<title>Frostline-browser-ready</title>' > "$RUNNER_TEMP/page" 2> "$RUNNER_TEMP/browser-log"
+          result=$?
+          set -e
+          if [[ $result != 0 ]] || ! grep -Fq '<title>Frostline-browser-ready</title>' "$RUNNER_TEMP/page"; then
+            cat "$RUNNER_TEMP/browser-log"
+            sudo journalctl -k --since "$since" --no-pager | grep -F 'frostline-chromium' | tail -100 || true
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

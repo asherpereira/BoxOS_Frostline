@@ -36,10 +36,17 @@ profile frostline-chromium /opt/frostline/chromium/chrome flags=(attach_disconne
   /{,var/}tmp/ r,
   owner /{,var/}tmp/{.org.chromium.*,org.chromium.*}{,/**} rwkml,
   owner @{PROC}/@{pid}/{stat,status,statm,maps,limits,cmdline,cgroup,auxv,oom_score} r,
+  @{PROC}/ r,
+  owner @{PROC}/@{pid}/task/ r,
   owner @{PROC}/@{pid}/task/*/{stat,status,comm} r,
+  owner @{PROC}/@{pid}/ns/* r,
+  @{PROC}/sys/kernel/yama/ptrace_scope r,
   owner @{PROC}/@{pid}/fd/ r,
   owner @{PROC}/@{pid}/fd/* rw,
-  owner @{PROC}/@{pid}/{uid_map,gid_map,setgroups,oom_score_adj} rw,
+  # A freshly-created child namespace has no mapped UID yet. Kernel DAC
+  # limits writes to its ID maps to the creating process.
+  @{PROC}/@{pid}/{uid_map,gid_map,setgroups} rw,
+  owner @{PROC}/@{pid}/oom_score_adj rw,
   @{PROC}/{cpuinfo,meminfo,stat,uptime,sys/kernel/random/boot_id} r,
   owner @{HOME}/ r,
   owner @{HOME}/.config/ rw,
