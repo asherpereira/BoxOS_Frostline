@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import shutil
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -23,6 +24,16 @@ for key, name, desc, icon in (
         z.writestr(info, (root / "store/apps" / key / "__main__.py").read_bytes(), compress_type=ZIP_DEFLATED)
     apps.append(dict(id=key, version="1.0.0", release="v0.2.0", name=name, description=desc,
                      icon=icon, size=asset.stat().st_size, sha256=hashlib.sha256(asset.read_bytes()).hexdigest()))
+mirror = root / "store/packages"
+for app in apps:
+    src = args.output / f"{app['id']}-{app['version']}.pyz"
+    dest = mirror / (app["sha256"] + ".pyz")
+    if args.check:
+        if not dest.exists() or dest.read_bytes() != src.read_bytes():
+            raise SystemExit(f"Catalog mirror differs for {app['id']}")
+    else:
+        mirror.mkdir(exist_ok=True)
+        shutil.copyfile(src, dest)
 data = json.dumps(dict(schema=1, apps=apps), indent=2) + "\n"
 catalog = root / "store/catalog.json"
 if args.check:

@@ -5,7 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency: frostline-release-02
+concurrency:
+  group: frostline-release-02
+  cancel-in-progress: true
 env:
   TAG: v0.2.0
   FULL: BoxOS-Frostline-0.2.0-amd64-Full.iso

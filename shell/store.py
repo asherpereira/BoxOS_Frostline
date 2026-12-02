@@ -5,6 +5,7 @@ import os
 import re
 import tempfile
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from zipfile import ZipFile
 
@@ -66,7 +67,15 @@ class AppStore:
         target = self.binary(app)
         target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         url = f"https://github.com/{REPO}/releases/download/{app['release']}/{app['id']}-{app['version']}.pyz"
-        with urlopen(Request(url, headers={"User-Agent": "Frostline-store"}), timeout=40) as response:
+        request = lambda address: Request(address, headers={"User-Agent": "Frostline-store"})
+        try:
+            stream = urlopen(request(url), timeout=40)
+        except (HTTPError, URLError) as exc:
+            if isinstance(exc, HTTPError) and exc.code not in (404, 429, 500, 502, 503, 504):
+                raise
+            mirror = f"https://raw.githubusercontent.com/{REPO}/main/store/packages/{app['sha256']}.pyz"
+            stream = urlopen(request(mirror), timeout=40)
+        with stream as response:
             data = response.read(app["size"] + 1)
         if len(data) != app["size"] or hashlib.sha256(data).hexdigest() != app["sha256"]:
             raise ValueError("The app download failed verification.")

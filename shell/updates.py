@@ -1,6 +1,5 @@
 #!/usr/bin/python3 -I
 """Install only a newer Frostline package approved on the project's stable channel."""
-import contextlib
 import fcntl
 import hashlib
 import json

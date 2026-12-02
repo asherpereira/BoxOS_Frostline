@@ -1,5 +1,4 @@
 #!/usr/bin/python3
-import getpass
 import json
 import os
 import re
@@ -16,7 +15,7 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("GdkX11", "3.0")
 from gi.repository import Gdk, GdkX11, Gio, GLib, Gtk, Pango, GdkPixbuf
 
-from profiles import Profiles, save_json
+from profiles import Profiles
 from store import AppStore, catalog
 from landscape import Landscape
 from launcher import AppWindows, read_catalog
@@ -297,7 +296,7 @@ class Frostline(Gtk.Application):
         for app in self.apps:
             dock.pack_start(self.tile(app), False, False, 0)
         scroll = scroller(dock, horizontal=True)
-        scroll.set_min_content_height(115)
+        scroll.set_min_content_height(self.tile_size()[1] + 8)
         self.body.pack_start(scroll, False, False, 0)
         return primary
 
@@ -312,10 +311,19 @@ class Frostline(Gtk.Application):
         factor = size / max(pix.get_width(), pix.get_height())
         return Gtk.Image.new_from_pixbuf(pix.scale_simple(max(1, round(pix.get_width()*factor)), max(1, round(pix.get_height()*factor)), GdkPixbuf.InterpType.BILINEAR))
 
+    def tile_size(self):
+        width = self.window.get_allocated_width()
+        if width < 320:
+            width = min(1280, self.window.get_screen().get_width())
+        available = max(260, width - 2 * GUTTER)
+        columns = max(1, min(5, (available + 12) // 194))
+        tile_width = min(290, (available - (columns - 1) * 12) // columns)
+        return tile_width, round(tile_width * 0.50)
+
     def tile(self, app):
         branded = app["id"] in {a["id"] for a in self.builtins}
         tile = styled(Gtk.Button(), "tile tile-" + (app["id"] if branded else "custom"))
-        tile.set_size_request(188, 100)
+        tile.set_size_request(*self.tile_size())
         tile.set_halign(Gtk.Align.START)
         tile.set_valign(Gtk.Align.START)
         group = Gtk.Box(spacing=9, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
@@ -337,9 +345,9 @@ class Frostline(Gtk.Application):
         tiles = [self.tile(app) for app in apps]
         if include_add and len(custom_apps(self.settings_path)) < 15:
             add = button("+  Web app", self.add_app, "tile tile-custom")
-            add.set_size_request(188, 100)
+            add.set_size_request(*self.tile_size())
             tiles.append(add)
-        cols = max(1, min(7, (max(320, self.window.get_allocated_width()) - 2 * GUTTER + 12) // 200))
+        cols = max(1, min(7, (max(320, self.window.get_allocated_width()) - 2 * GUTTER + 12) // (self.tile_size()[0] + 12)))
         for i, tile in enumerate(tiles):
             grid.attach(tile, i % cols, i // cols, 1, 1)
         return grid
@@ -634,7 +642,8 @@ class Frostline(Gtk.Application):
 
     def store_action(self, app, remove=False):
         if not self.store_busy:
-            self.store_task(lambda: self.store.remove(app) if remove else self.store.install(app),
+            operation = self.store.remove if remove else self.store.install
+            self.store_task(lambda: operation(app),
                             "Removing…" if remove else "Downloading and verifying…",
                             app["name"] + (" removed." if remove else " installed."))
 

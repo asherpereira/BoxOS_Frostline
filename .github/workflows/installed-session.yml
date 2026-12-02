@@ -22,12 +22,12 @@ jobs:
       - name: Prepare virtual machine tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xorriso dpkg-dev python3-yaml qemu-system-x86 qemu-utils seabios
+          sudo apt-get install -y --no-install-recommends xorriso dpkg-dev squashfs-tools apt-utils initramfs-tools-core cpio python3-yaml qemu-system-x86 qemu-utils seabios
           if test -e /dev/kvm; then sudo setfacl -m "u:$USER:rw" /dev/kvm; fi
       - name: Build the production image
-        run: scripts/build-iso
+        run: sudo scripts/build-iso
       - name: Install on a disposable disk and check first login
-        run: tests/vm/install dist/BoxOS-Frostline-0.1.0-amd64.iso
+        run: sudo tests/vm/install dist/BoxOS-Frostline-0.2.0-amd64-Full.iso offline-usb
       - name: Preserve guest serial output
         if: always()
         uses: actions/upload-artifact@v4

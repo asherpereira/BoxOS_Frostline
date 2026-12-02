@@ -1,110 +1,68 @@
-# boxOS Frostline
+# BoxOS Frostline
 
-Frostline turns a 64-bit Intel or AMD PC into a living-room TV box. It installs Ubuntu Server 24.04 LTS and starts a custom, full-screen GTK home screen. Openbox manages the windows. A streaming browser starts when someone selects a service.
+Frostline turns an x86-64 PC into a living-room TV box. Ubuntu 24.04 LTS supplies the base system. A custom native GTK shell, Openbox and LightDM provide the TV session. Home opens directly after the installer finishes and the device restarts.
 
-![Frostline Home with its aurora scene, navigation and five streaming apps](docs/home.webp)
+![Frostline Home featuring Spring and five streaming apps](docs/home.webp)
 
-**Frostline 0.1.0 is an x86-64 development preview.** Choose one bootable ISO. Both install Ubuntu 24.04 LTS, the lightweight GTK/Openbox TV desktop and Firefox.
+## Get Frostline
 
-## Download and install
+[Download the installers and upgrades on GitHub Releases](https://github.com/asherpereira/BoxOS_Frostline/releases). Choose an asset attached to a published release. Each ISO is a complete, single-file download. The matching `.sha256` file is an optional integrity check.
 
-| Installer | Where to use it |
+| Download | When to choose it |
 | --- | --- |
-| **[Full ISO · 1.55 GB](https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.1.0-preview.2/BoxOS-Frostline-0.1.0-amd64-Full.iso)** | Offline PCs and reusable USB sticks. Installation and first login work with the network adapter disconnected. Use at least 4 GiB of RAM. |
-| **[Net ISO · 3 MiB](https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.1.0-preview.2/BoxOS-Frostline-0.1.0-amd64-Net.iso)** | Wired Internet or VM NAT. The network loader downloads the kernel, initial RAM disk and Full payload from the versioned GitHub release. Use at least 6 GiB of RAM and disable Secure Boot for this unsigned loader. |
+| **Full.iso** | A reusable offline installer. It carries the target system, desktop and browser on the stick. Once downloaded it can install and start up without an Internet connection. |
+| **Net.iso** | A tiny network bootstrap for wired Ethernet or VM NAT. It retrieves its boot components and the **entire matching Full payload** from GitHub. The initial download is small, and total network traffic is larger than the Full ISO. |
+| **boxos-frostline_…_amd64.deb** | The TV software upgrade for a machine that already runs Frostline. Keeps the existing installation and account data. |
 
-**To make an offline USB**, download Full once and flash it as a disk image to a spare USB stick (4 GB or larger). Flashing erases the contents of that stick. Boot the target PC from the USB, choose your language and keyboard, and select the internal drive and administrator account. Review the disk selection before confirming. Eject the USB at the restart prompt and keep it for the next install. In the [offline USB test](https://github.com/asherpereira/BoxOS_Frostline/actions/runs/46332277462), a VM set to January 2035 installed this image from a read-only USB with no network adapter, rebooted from disk and opened Frostline Home. Streaming and downloading updates require Internet access.
+For a VM, select **x86-64**, two virtual CPUs and an empty 24 GiB disk. Allocate 4 GiB RAM for Full or 6 GiB for Net. Attach the ISO as the virtual DVD. On Apple Silicon, use x86-64 emulation. The unsigned Net loader requires Secure Boot to be disabled. For a physical PC, flash Full as a disk image to a spare USB stick of 4 GB or larger. Flashing erases that stick. At setup, choose the language, keyboard, target disk and administrator. Review the target disk before confirming. Remove the installer when prompted and reboot.
 
-**To test in a VM**, use x86-64, two CPUs and an empty 24 GiB disk. Attach the chosen ISO as the virtual DVD. On Apple Silicon, choose x86_64 emulation in UTM. The Net ISO automatically downloads its supporting files. The guest still needs to transfer approximately 1.66 GB during setup.
+Published release assets stay accessible while their maintainers keep the release and its files. GitHub Actions artifacts are temporary build records. Use the Releases link above when sharing a download. The [archived 0.1 release](https://github.com/asherpereira/BoxOS_Frostline/releases/tag/v0.1.0-preview.2) retains its original single-file installers.
 
-The [Releases tab](https://github.com/asherpereira/BoxOS_Frostline/releases/tag/v0.1.0-preview.2) has direct downloads and optional SHA-256 files. To check the Full download on macOS, put the ISO and its checksum in the same directory and run `shasum -a 256 -c BoxOS-Frostline-0.1.0-amd64-Full.iso.sha256`. On Linux use `sha256sum -c` with the same checksum filename.
+## The 0.2 TV interface
 
-## What is in the first build
-
-| Area | Current behavior |
+| Location | What it does |
 | --- | --- |
-| Home | Procedural aurora artwork, local clock, account initial, rotating featured service on demand, scrollable app dock |
-| Discover | Browse the installed catalog by Film & TV, Video and Music |
-| Apps | Five built-in destinations and fifteen additional HTTPS web-app slots. Custom tiles persist per TV account |
-| Search | Find an app by name or category |
-| Settings | Open the system tools for Wi-Fi, Ethernet, Bluetooth, display layout and audio routing, or choose restart and shutdown |
-| Quick settings | Two-column panel and a shortcut to full settings |
-| Streaming | Stremio Web, Netflix, YouTube TV, Spotify Web and Disney+. A separate browser profile per tile keeps sign-ins independent. Selecting an already-open app brings its window forward |
-| Boot | Branded GRUB install entries, Plymouth theme and a dedicated LightDM session |
+| Home | Browse real film artwork and launch a featured film on YouTube TV. The five streaming tiles use service marks. The Home screen and its artwork load offline. |
+| Quick settings | Press Menu or F2 to open the drawer on the right. D-pad focus stays inside it. Back dismisses the drawer and restores focus. |
+| Apps → App Store | Install **Gallery** to view local photos, or **Timer** for a full-screen countdown. Open, update or remove a store app from the same page. Installed apps also appear on Home and in Apps and open offline. Each household profile has a separate library. |
+| Apps → Web app | Add up to 15 HTTPS destinations alongside the built-in services. All app tiles use the same dimensions. |
+| Settings → Household profiles | Create or switch among up to 12 profiles. Each has its own streaming sign-ins, web shortcuts and downloaded apps. These are living-room profiles within one Linux account. Shared local files, including Pictures, remain accessible to that account. |
+| Settings → Software updates | Check the project's stable channel, install a newer Frostline package and restart. Ubuntu's kernel and distribution packages continue to use APT. |
+| Streaming | Chromium starts in kiosk mode. YouTube requests its TV interface. Stremio Web connects to the local streaming service, which starts at boot. Other built-ins include Netflix, Spotify and Disney+. Account, DRM and playback availability depend on the provider and device. |
 
-Discover and Search currently operate on the **app catalog**. Cross-provider film recommendations, title search, viewing history and provider playback certification are future work. The [design and handoff](docs/DESIGN.md) tracks the full scope.
+The Settings shortcut is under the quick-settings button at the top right. Home, Discover, Apps and Search support arrows and Enter. Escape or remote Back returns to the parent page. F1, Super+Home and XF86HomePage bring Home forward from another app. F2 or Menu opens the drawer. Hardware media keys control the default audio output.
 
-## Controls
+### Upgrade an existing 0.1 installation
 
-| Input | Action |
-| --- | --- |
-| Arrows, Enter | Move focus and activate controls in the home screen |
-| Escape / remote Back | Return to Home from a shell page. External applications handle their own Back input |
-| F1, Super+Home, XF86HomePage | Bring Frostline Home forward from a browser or settings window |
-| F2 / Menu | Open quick settings while in the shell |
-| Volume or mute media keys | Adjust the default PipeWire output |
-| Alt+F4 | Close the active external application |
-
-A USB keyboard works as a reference controller. Bluetooth devices that emit keyboard events can use the same mappings. Pairing and physical button codes for the Apple TV 4K remote still need measurement.
-
-## Build the single-file release
-
-Use the [release source](https://github.com/asherpereira/BoxOS_Frostline/tree/release/0.1.0-preview.2) on an Ubuntu 24.04 amd64 build host. The [release workflow](https://github.com/asherpereira/BoxOS_Frostline/blob/release/0.1.0-preview.2/.github/workflows/single-file-release.yml) lists the dependencies for ISO remastering, iPXE and VM verification.
+0.1 predates the Settings updater. When the 0.2 release package is available, open a text console with **Ctrl+Alt+F3**, sign in as the administrator created during setup, and run the following. The package carries Chromium and Stremio. APT may download additional Ubuntu dependencies. Existing web shortcuts carry over into the Home profile. Streaming services will ask you to sign in again in Chromium.
 
 ```bash
-git switch release/0.1.0-preview.2
-curl -fL --retry 3 -o ubuntu.iso https://releases.ubuntu.com/24.04.5/ubuntu-24.04.5-live-server-amd64.iso
-sudo scripts/build-single-isos full ubuntu.iso dist
-sudo scripts/prepare-net-payload dist/BoxOS-Frostline-0.1.0-amd64-Full.iso dist
-scripts/build-micro-net dist/BoxOS-Frostline-0.1.0-amd64-Net.iso
+tag=https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.2.0
+pkg=boxos-frostline_0.2.0_amd64.deb
+curl -fLO "$tag/$pkg" && curl -fLO "$tag/$pkg.sha256" &&
+  sha256sum -c "$pkg.sha256" && sudo apt install "./$pkg"
 ```
 
-When preparing a new release, update the versioned GitHub URLs, upload the matching kernel and initrd alongside Full, then run the network acceptance tests before publishing Net. The initrd pins the exact Full checksum. An older Net stick continues to depend on its original release assets.
+Restart after APT finishes. Subsequent published Frostline updates use **Settings → Software updates**.
 
-## Build the original preview from source
+## Build and verify
 
-Use a Linux machine with about 12 GiB of free space for the base image, build output and temporary files. The reference build host is Ubuntu 24.04 amd64.
+The reference host is Ubuntu 24.04 amd64. The [release workflow](.github/workflows/release-tv.yml) lists the exact build dependencies and test entry points. Allow space for the Ubuntu ISO, extracted layers, offline package pool, two compressed images and a disposable test disk. The first build downloads a pinned Ubuntu ISO and pinned streaming runtimes.
 
 ```bash
-sudo apt-get update
-sudo apt-get install -y curl xorriso dpkg-dev python3-yaml
-./scripts/build-iso
-./scripts/verify-iso dist/BoxOS-Frostline-0.1.0-amd64.iso
+scripts/package-store dist --check
+scripts/package dist/boxos-frostline_0.2.0_amd64.deb
+sudo env FROSTLINE_PACKAGE="$PWD/dist/boxos-frostline_0.2.0_amd64.deb" scripts/build-iso
+scripts/verify-iso dist/BoxOS-Frostline-0.2.0-amd64-Full.iso
 ```
 
-The builder pins the SHA-256 of Canonical's **24.04.5 live-server amd64** ISO. It downloads and caches that image, embeds the session package and installer profile, and preserves the upstream BIOS/EFI boot chain. To reuse an existing upstream image, pass its path as the first argument. A second argument sets the output ISO path. The final ISO is about 3.8 GiB. The project sources and shell package are small because Ubuntu supplies the kernel, base system and device drivers.
+To work on the shell without installing the OS, use Ubuntu's distribution Python. Launch windowed mode in an X11 session. The screenshot and widget test can also run without a physical monitor.
 
 ```bash
-./scripts/build-iso /path/to/ubuntu-24.04.5-live-server-amd64.iso
-./scripts/package
-```
-
-To try the session on an **existing Ubuntu 24.04 X11-capable machine**, build the package, install it with `sudo apt install ./dist/boxos-frostline.deb`, then select **boxOS Frostline** in the login screen's session selector. Install Chromium with `sudo snap install chromium` if Chrome or Chromium is unavailable. The ISO installer additionally runs `configure-appliance` to set the display manager, automatic login, network renderer and boot theme. Run that step only when converting a system into a TV appliance.
-
-## Develop and test the shell
-
-On Ubuntu, install the dependencies below. Use the distribution Python for GTK bindings. Launch windowed mode in a graphical X11 session where Openbox or another EWMH-compatible window manager is running. Running a second copy under the same session bus brings the existing Frostline window to Home.
-
-```bash
-sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 wmctrl xvfb xauth dbus-x11
+sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 fonts-roboto wmctrl xvfb xauth dbus-x11
 FROSTLINE_WINDOWED=1 /usr/bin/python3 shell/home.py
 /usr/bin/python3 -m unittest discover -s tests -v
 xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- /usr/bin/python3 tests/shell_smoke.py
 ```
 
-| Path | Edit here for |
-| --- | --- |
-| [installer/autoinstall.yaml](installer/autoinstall.yaml) | Interactive setup and target install steps |
-| [session/](session/) | Provisioning, X session, window-manager shortcuts, browser setup, boot theme |
-| [shell/](shell/) | GTK interface, artwork, streaming catalog and browser launcher |
-| [packaging/control](packaging/control) | Debian dependencies and package metadata |
-| [scripts/](scripts/) | Package assembly, ISO remastering and media verification |
-| [tests/](tests/) | Unit and GTK integration checks |
-| [docs/DESIGN.md](docs/DESIGN.md) | Architecture, product decisions, data contracts, validation and next milestones |
-| [AGENTS.md](AGENTS.md) | A short entry point for contributors and coding agents |
-
-## Recovery
-
-Use **Ctrl+Alt+F3** to open a text console and sign in with the administrator account created during installation. `journalctl -b -u lightdm` reports login issues. `journalctl -b -u boxos-browser.service` reports browser installation failures. The TV account's session output is usually in its home directory under `.xsession-errors`. The setup helper records its account name in `/var/lib/boxos-frostline/tv-account`.
-
-On the original preview, if Chromium setup failed, restore Internet access and run `sudo systemctl restart boxos-browser.service`. To inspect the output and available screens in the graphical session, use `wpctl status` and `xrandr --query`. Installation logs are under `/var/log/installer/` on the installed system or on the live system if installation stopped.
+The [engineering handoff](docs/DESIGN.md) covers publication, app packaging, data ownership, installation and recovery. [Artwork credits](docs/ARTWORK.md) identify the images and owners. The [Actions history](https://github.com/asherpereira/BoxOS_Frostline/actions) records the exact commits and installation checks run for each build.

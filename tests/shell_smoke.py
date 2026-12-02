@@ -1,6 +1,7 @@
 """Drive the real widgets on a disposable display and capture the release UI."""
 import os
 import sys
+import time
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -18,8 +19,11 @@ def children(w):
 
 
 def pump():
-    while Gtk.events_pending():
-        Gtk.main_iteration()
+    deadline = time.monotonic() + 0.18
+    while time.monotonic() < deadline:
+        while Gtk.events_pending():
+            Gtk.main_iteration()
+        time.sleep(0.006)
 
 
 def capture(name):
@@ -62,6 +66,7 @@ capture("apps")
 tiles = [w for w in children(app.body) if isinstance(w, Gtk.Button) and w.get_style_context().has_class("tile")]
 assert len(tiles) == 6 and len({w.get_size_request()[:] for w in tiles}) == 1
 assert len({(w.get_allocated_width(), w.get_allocated_height()) for w in tiles}) == 1
+assert tiles[0].get_allocated_width() >= 160 and tiles[0].get_allocated_height() >= 85
 app.show_page("Settings").clicked()
 assert app.page == "Updates"
 app.show_page("Profiles")
