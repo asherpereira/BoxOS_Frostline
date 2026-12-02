@@ -36,7 +36,7 @@ jobs:
           sudo -u tvcheck -H mkdir -p /home/tvcheck/.cache/frostline/check "/home/tvcheck/.config/chromium/Crash Reports"
           since=$(date --iso-8601=seconds)
           set +e
-          timeout -k 4 35 sudo -u tvcheck -H /opt/frostline/chromium/chrome --no-first-run --headless --disable-gpu --disable-dev-shm-usage --user-data-dir=/home/tvcheck/.cache/frostline/check --dump-dom 'data:text/html,<title>Frostline-browser-ready</title>' > "$RUNNER_TEMP/page" 2> "$RUNNER_TEMP/browser-log"
+          timeout -k 4 35 sudo -u tvcheck -- env -i HOME=/home/tvcheck USER=tvcheck LOGNAME=tvcheck PATH=/usr/bin:/bin /opt/frostline/chromium/chrome --no-first-run --headless --disable-gpu --disable-dev-shm-usage --user-data-dir=/home/tvcheck/.cache/frostline/check --dump-dom 'data:text/html,<title>Frostline-browser-ready</title>' > "$RUNNER_TEMP/page" 2> "$RUNNER_TEMP/browser-log"
           result=$?
           set -e
           if [[ $result != 0 ]] || ! grep -Fq '<title>Frostline-browser-ready</title>' "$RUNNER_TEMP/page"; then
@@ -44,7 +44,7 @@ jobs:
             sudo journalctl -k --since "$since" --no-pager | grep -F 'frostline-chromium' | tail -100 || true
             sudo grep -F frostline-chromium /var/log/audit/audit.log | tail -120 || true
             sudo dmesg | grep -F frostline-chromium | tail -90 || true
-            sudo -u tvcheck -H timeout -k 2 8 strace -f -s 130 -o /tmp/frostline-browser.trace /opt/frostline/chromium/chrome --headless --disable-gpu --disable-dev-shm-usage --no-first-run --user-data-dir=/home/tvcheck/.cache/frostline/check --dump-dom about:blank >/dev/null 2>&1 || true
+            sudo -u tvcheck -- env -i HOME=/home/tvcheck USER=tvcheck LOGNAME=tvcheck PATH=/usr/bin:/bin timeout -k 2 8 strace -f -s 130 -o /tmp/frostline-browser.trace /opt/frostline/chromium/chrome --headless --disable-gpu --disable-dev-shm-usage --no-first-run --user-data-dir=/home/tvcheck/.cache/frostline/check --dump-dom about:blank >/dev/null 2>&1 || true
             sudo grep -E 'EACCES|EPERM' /tmp/frostline-browser.trace | tail -85 || true
             exit 1
           fi
