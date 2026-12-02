@@ -1,0 +1,41 @@
+name: Verify the published in-place update
+on:
+  push:
+    branches: [main]
+    paths: ['updates/stable.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Extract the actual TV package from the 0.1 Full release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xorriso
+          mkdir -p dist/upgrade
+          gh release download v0.1.0-preview.2 -p '*-Full.iso' -p '*-Full.iso.sha256' -D dist/upgrade
+          (cd dist/upgrade && sha256sum -c *.iso.sha256)
+          xorriso -osirrox on -indev "$(echo dist/upgrade/*.iso)" -extract /frostline/boxos-frostline.deb dist/upgrade/old.deb
+      - name: Install the stable channel in a disposable Ubuntu system
+        run: |
+          docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash -euc '
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y --no-install-recommends /src/dist/upgrade/old.deb
+            mkdir -p /home/tv/.config/boxos-frostline
+            echo example > /home/tv/.config/boxos-frostline/apps.json
+            current=$(dpkg-query -W -f=\${Version} boxos-frostline)
+            test "$current" = 0.1.0
+            version=$(python3 -c "import json; print(json.load(open(\"/src/updates/stable.json\"))[\"version\"])")
+            /src/shell/updates.py install "$version"
+            test "$(dpkg-query -W -f=\${Version} boxos-frostline)" = "$version"
+            test "$(cat /home/tv/.config/boxos-frostline/apps.json)" = example
+            /usr/lib/boxos-frostline/updates.py check | python3 -c "import sys,json; assert json.load(sys.stdin)[\"available\"] is False"
+          '

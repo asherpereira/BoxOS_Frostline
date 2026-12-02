@@ -40,6 +40,8 @@ Profile names are display labels. Their random IDs remain stable. Switching clos
 
 ## Publishing a store app
 
+![The live App Store with Gallery and Timer](store.webp)
+
 1. Put its GTK entry point under `store/apps/<id>/__main__.py`. The entry point must work through `/usr/bin/python3 -I <file>.pyz`, handle remote Back and use dependencies available on the supported installation.
 2. Add the app to `scripts/package-store`. Give each changed binary a new semantic version. The build uses a fixed zip timestamp and computes the actual byte length and SHA-256. The catalog supplies its app ID, version, release, display name, description and icon.
 3. Run `scripts/package-store dist` to regenerate the catalog and content-addressed package mirrors. Inspect both, then run `scripts/package-store dist --check`. The default branch serves the catalog and mirror. Versioned release assets use `<id>-<version>.pyz`.
