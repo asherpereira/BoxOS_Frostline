@@ -1,24 +1,47 @@
-* { font-family: "Inter", "DejaVu Sans", sans-serif; }
-window, dialog, .base, viewport { background-color: #0b1420; color: #e6f3f7; }
-button { background-image: none; background-color: #192938; color: #d7e6eb;
-  border: 3px solid transparent; box-shadow: none; border-radius: 12px; padding: 8px 15px; font-size: 16px; }
-button:hover { background-color: #294052; }
-button:focus, entry:focus { border-color: #8ef5d7; color: white; outline-style: none; }
-button:disabled { opacity: .5; }
-.nav { background-color: transparent; color: #adc2cd; padding: 6px 10px; }
-.current { background-color: #233944; color: #c1ffe8; }
-.brand { font-size: 24px; font-weight: 800; color: #e3fff4; }
-.clock { font-size: 18px; font-weight: 600; }
-.avatar { font-size: 14px; background-color: #264b4c; border-radius: 18px; color: #c1ffeb; padding: 7px; }
-.hero-title { font-size: 48px; font-weight: 700; color: #f6ffff; }
-.hero-note { font-size: 18px; color: #c4d8de; }
-.eyebrow { font-size: 13px; font-weight: 700; color: #9ae9cd; }
-.primary { background-color: #bdeddc; color: #0c2823; font-weight: 700; }
-.primary:hover, .primary:focus { background-color: #d9fff0; color: #0a3025; border-color: #498b78; }
-.heading { font-size: 24px; font-weight: 700; }
-.dim { color: #adc3cb; font-size: 15px; }
-.tile { padding: 12px; }
-.tile-name { color: white; font-size: 23px; font-weight: 800; }
-.tile-type { color: #e1eaf1; font-size: 13px; }
-.panel { background-color: #12202d; border-radius: 18px; padding: 14px; }
-entry { background: #203342; color: white; border: 3px solid #36515a; border-radius: 10px; padding: 10px; font-size: 18px; }
+* { font-family: "Roboto", "DejaVu Sans", sans-serif; }
+window, dialog, viewport { background-color: #141318; color: #f6eff2; }
+button { background-image: none; background-color: #322e39; color: #f1eaf0; border: 3px solid transparent; border-radius: 18px; box-shadow: none; padding: 8px 14px; font-size: 17px; }
+button:hover { background-color: #47404e; }
+button:focus, entry:focus { border-color: #fff3e8; outline-style: none; box-shadow: inset 0 0 0 1px #514353; }
+button:disabled { opacity: .55; }
+.brand { font-size: 29px; font-weight: 800; letter-spacing: -1.5px; color: #f8edf2; }
+.nav { background-color: transparent; color: #c0b7c2; border-radius: 40px; padding: 7px 17px; font-size: 17px; font-weight: 600; }
+.nav.current { background-color: #463e4c; color: #fff1fa; }
+.round, .avatar { min-height: 36px; min-width: 36px; padding: 0; border-radius: 40px; }
+.avatar { font-weight: 800; color: #352235; background-color: #e4bcd6; }
+.clock { color: #e9dfe7; font-size: 17px; font-weight: 600; }
+.source { color: #f8f1f2; font-weight: 600; font-size: 16px; }
+.hero-title { font-family: "Roboto", "DejaVu Sans", sans-serif; font-size: 69px; font-weight: 800; letter-spacing: -3px; color: #fff5ee; }
+.metadata { color: #d6c5ce; font-size: 16px; font-weight: 600; }
+.hero-note { color: #e7dce2; font-size: 19px; }
+.primary, .tonal { min-height: 30px; padding: 7px 22px; border-radius: 40px; font-weight: 700; }
+.primary { background-color: #f4d4b8; color: #35251c; }
+.primary:hover, .primary:focus { background-color: #ffdfc3; color: #312018; }
+.tonal { background-color: #544356; color: #ffe4fa; }
+.next { background-color: #4b404d; min-width: 46px; }
+.heading { font-weight: 700; font-size: 25px; letter-spacing: -.65px; }
+.page-title { font-size: 44px; font-weight: 700; letter-spacing: -1.6px; }
+.text-action { border-radius: 28px; padding: 3px 14px; background-color: transparent; color: #e6c6dc; font-size: 16px; }
+.tile { padding: 0; border-radius: 23px; background-color: #38303f; }
+.tile-name { font-size: 20px; font-weight: 700; letter-spacing: -.65px; }
+.tile-stremio { background-color: #4a325f; color: #fcf2ff; }
+.tile-netflix { background-color: #301b22; color: #ffdfe2; }
+.tile-youtube { background-color: #f3e8e4; color: #2a2222; }
+.tile-spotify { background-color: #193a30; color: #ddf9e8; }
+.tile-disney { background-color: #263453; color: #e4efff; }
+.tile-custom { background-color: #38303f; color: #e6d8e9; }
+.tile:hover { background-image: linear-gradient(rgba(255,255,255,.07),rgba(255,255,255,.07)); }
+.tile:focus { border-color: #fff6e5; box-shadow: inset 0 0 0 2px #6a5868; }
+.scrim { background-color: rgba(9,7,12,.54); }
+.drawer { padding: 25px 20px; background-color: #2b2531; border-radius: 30px; box-shadow: 0 5px 20px rgba(0,0,0,.32); }
+.drawer viewport { background-color: transparent; }
+.drawer .heading { font-size: 29px; }
+.action-row { border-radius: 16px; padding: 13px 18px; min-height: 30px; background-color: #352e3b; }
+.drawer .action-row { background-color: #413746; }
+.row-title { font-size: 19px; font-weight: 600; }
+.dim { font-size: 16px; color: #cfc1cd; }
+entry { background: #302a34; color: #ffeffb; border-radius: 16px; border: 3px solid #66596a; padding: 10px; font-size: 18px; }
+.large-tv .hero-title { font-size: 92px; }
+.large-tv .hero-note { font-size: 24px; }
+.large-tv .nav, .large-tv .primary, .large-tv .metadata { font-size: 22px; }
+.large-tv .heading { font-size: 32px; }

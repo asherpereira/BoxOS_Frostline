@@ -1,7 +1,4 @@
 #!/bin/sh
+# Compatibility with 0.1 appliances that already enabled boxos-browser.service.
 set -eu
-# Full and Network media carry the native Firefox package.
-if command -v firefox >/dev/null 2>&1; then exit 0; fi
-if ! snap list chromium >/dev/null 2>&1; then
-    snap install chromium
-fi
+test -x /opt/frostline/chromium/chrome

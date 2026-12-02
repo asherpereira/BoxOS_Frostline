@@ -19,26 +19,28 @@ def read_catalog():
 
 
 def find_browser():
-    for name in ("google-chrome-stable", "google-chrome", "chromium", "/snap/bin/chromium", "chromium-browser", "firefox"):
+    for name in ("/opt/frostline/chromium/chrome", "chromium", "/snap/bin/chromium", "google-chrome-stable", "google-chrome"):
         if path := shutil.which(name):
             return path
     raise RuntimeError("The streaming browser is being installed. Check your network and try again.")
 
 
-def browser_args(binary, app, home):
-    if Path(binary).name == "firefox":
-        profile = Path(home) / ".config/frostline/firefox" / app["id"]
-        return [binary, "--kiosk", "--no-remote", "--profile", str(profile),
-                "--class", f"Frostline-{app['id']}", app["url"]]
-    # Chromium's strictly confined Ubuntu snap can write its common directory.
-    root = Path(home) / "snap/chromium/common" if "chromium" in Path(binary).name else Path(home) / ".config"
-    profile = root / "frostline" / app["id"]
-    return [binary, "--kiosk", "--no-first-run", "--no-default-browser-check",
-            f"--user-data-dir={profile}", f"--class=Frostline-{app['id']}", app["url"]]
+def browser_args(binary, app, home, household="default"):
+    legacy_snap = binary.startswith("/snap/") or Path(binary).name in ("chromium", "chromium-browser")
+    base = Path(home) / ("snap/chromium/common" if legacy_snap else ".config") / "frostline"
+    folder = base if household == "default" else base / "profiles" / household
+    args = [binary, "--kiosk", "--no-first-run", "--no-default-browser-check",
+            "--disable-background-mode", f"--user-data-dir={folder / app['id']}",
+            f"--class=Frostline-{app['id']}"]
+    if app["id"] == "youtube":
+        args.append("--user-agent=Mozilla/5.0 (SMART-TV; Linux; Tizen 7.0) AppleWebKit/537.36 "
+                    "(KHTML, like Gecko) Version/7.0 TV Safari/537.36")
+    return args + [app["url"]]
 
 
 class AppWindows:
-    def __init__(self):
+    def __init__(self, household="default"):
+        self.household = household
         self.processes = {}
 
     def windows(self):
@@ -52,21 +54,32 @@ class AppWindows:
                 entries.append((fields[0], fields[2], fields[3].lower().split(".")))
         return entries
 
-    def activate(self, app):
+    def activate(self, app, navigate=False):
         app_id = app["id"]
         proc = self.processes.get(app_id)
         for wid, pid, classes in self.windows():
+            if navigate:
+                break
             if f"frostline-{app_id}" in classes or (proc and proc.poll() is None and pid == str(proc.pid)):
                 subprocess.run(["wmctrl", "-ia", wid], check=True, timeout=3)
                 return
-        if proc and proc.poll() is None:
+        if not navigate and proc and proc.poll() is None:
             raise RuntimeError(f"{app['name']} is opening. Please wait a moment.")
         binary = find_browser()
-        args = browser_args(binary, app, Path.home())
-        if Path(binary).name == "firefox":
-            Path(args[args.index("--profile") + 1]).mkdir(parents=True, exist_ok=True, mode=0o700)
-        self.processes[app_id] = subprocess.Popen(args,
-                                                   start_new_session=True)
+        args = browser_args(binary, app, Path.home(), self.household)
+        launched = subprocess.Popen(args, start_new_session=True)
+        if not proc or proc.poll() is not None:
+            self.processes[app_id] = launched
+
+    def native(self, app_id, path):
+        proc = self.processes.get(app_id)
+        if proc and proc.poll() is None:
+            for wid, pid, classes in self.windows():
+                if pid == str(proc.pid):
+                    subprocess.run(["wmctrl", "-ia", wid], check=True, timeout=3)
+                    return
+            return
+        self.processes[app_id] = subprocess.Popen(["/usr/bin/python3", "-I", str(path)], start_new_session=True)
 
     def close_all(self):
         pids = {str(proc.pid) for proc in self.processes.values() if proc.poll() is None}
@@ -79,3 +92,11 @@ class AppWindows:
         for proc in self.processes.values():
             if proc.poll() is None:
                 proc.terminate()
+
+        for proc in self.processes.values():
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+        self.processes.clear()

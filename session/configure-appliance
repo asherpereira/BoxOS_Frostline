@@ -49,7 +49,7 @@ printf 'network:\n  version: 2\n  renderer: NetworkManager\n' > /etc/netplan/99-
 chmod 600 /etc/netplan/99-boxos-renderer.yaml
 netplan generate
 printf '/usr/sbin/lightdm\n' > /etc/X11/default-display-manager
-systemctl enable NetworkManager bluetooth boxos-browser.service
+systemctl enable NetworkManager bluetooth frostline-stremio.service
 systemctl enable --force lightdm.service
 systemctl set-default graphical.target
 theme=/usr/share/plymouth/themes/frostline/frostline.plymouth

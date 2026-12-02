@@ -1,7 +1,6 @@
 [Unit]
-Description=Install the Ubuntu Chromium snap for Frostline
-After=snapd.seeded.service network-online.target
-Wants=network-online.target snapd.seeded.service
+Description=Check the bundled Frostline Chromium runtime
+After=local-fs.target
 StartLimitIntervalSec=0
 [Service]
 Type=oneshot

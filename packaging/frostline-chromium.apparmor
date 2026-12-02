@@ -1,0 +1,53 @@
+abi <abi/4.0>,
+include <tunables/global>
+
+# Only the root-installed browser receives namespace permission. Browser children
+# inherit this policy and Chromium applies its own renderer sandbox inside it.
+profile frostline-chromium /opt/frostline/chromium/chrome flags=(attach_disconnected,mediate_deleted) {
+  include <abstractions/base>
+  include <abstractions/nameservice>
+  include <abstractions/fonts>
+  include <abstractions/X>
+  include <abstractions/audio>
+  include <abstractions/dbus-session-strict>
+  include <abstractions/ssl_certs>
+  userns,
+  network inet stream,
+  network inet dgram,
+  network inet6 stream,
+  network inet6 dgram,
+  network netlink raw,
+  unix,
+  signal (send,receive) peer=frostline-chromium,
+  ptrace (trace,read,tracedby,readby) peer=frostline-chromium,
+
+  /opt/frostline/chromium/ r,
+  /opt/frostline/chromium/** mr,
+  /opt/frostline/chromium/{chrome,chrome_crashpad_handler} ix,
+  /usr/share/{glib-2.0,icons,themes,locale,zoneinfo,fonts,drirc.d,vulkan}/** r,
+  /etc/{chromium,gtk-3.0,xdg,fonts,vulkan}/** r,
+  /etc/{machine-id,os-release,passwd,group,localtime} r,
+  /var/lib/dbus/machine-id r,
+  /sys/devices/** r,
+  /sys/class/** r,
+  /dev/dri/* rw,
+  /dev/{shm,shm/} rw,
+  owner /dev/shm/{.org.chromium.*,org.chromium.*}* rwkm,
+  /{,var/}tmp/ r,
+  owner /{,var/}tmp/{.org.chromium.*,org.chromium.*}{,/**} rwkml,
+  owner @{PROC}/@{pid}/{stat,status,statm,maps,limits,cmdline,cgroup,auxv,oom_score} r,
+  owner @{PROC}/@{pid}/task/*/{stat,status,comm} r,
+  owner @{PROC}/@{pid}/fd/ r,
+  owner @{PROC}/@{pid}/fd/* rw,
+  owner @{PROC}/@{pid}/{uid_map,gid_map,setgroups,oom_score_adj} rw,
+  @{PROC}/{cpuinfo,meminfo,stat,uptime,sys/kernel/random/boot_id} r,
+  owner @{HOME}/ r,
+  owner @{HOME}/.config/ rw,
+  owner @{HOME}/.config/frostline{,/**} rwkm,
+  owner @{HOME}/.config/chromium{,/**} rwk,
+  owner @{HOME}/.cache/ rw,
+  owner @{HOME}/.cache/{chromium,frostline,fontconfig}{,/**} rwkm,
+  owner /run/user/*/{bus,pipewire-*,pulse/native} rw,
+  owner /run/user/*/{dconf,at-spi}{,/**} rw,
+  include if exists <local/frostline-chromium>
+}

@@ -1,14 +1,19 @@
-"""Run on a disposable X display. Uses real GTK controls without opening provider websites."""
+"""Drive the real widgets on a disposable display and capture the release UI."""
+import os
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
+
+state = TemporaryDirectory()
+os.environ.update(XDG_CONFIG_HOME=state.name + "/config", XDG_DATA_HOME=state.name + "/data", FROSTLINE_WINDOWED="1")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "shell"))
-from home import Frostline, Gtk, Gdk, GLib
+from home import Frostline, Gtk, Gdk
 
 
-def children(widget):
-    yield widget
-    if isinstance(widget, Gtk.Container):
-        for child in widget.get_children():
+def children(w):
+    yield w
+    if isinstance(w, Gtk.Container):
+        for child in w.get_children():
             yield from children(child)
 
 
@@ -17,10 +22,20 @@ def pump():
         Gtk.main_iteration()
 
 
-def press(app, key):
-    event = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
-    event.keyval = Gdk.keyval_from_name(key)
-    app.window.emit("key-press-event", event)
+def capture(name):
+    pump()
+    g = app.window.get_window()
+    g.process_updates(True)
+    pix = Gdk.pixbuf_get_from_window(g, 0, 0, *app.window.get_size())
+    path = Path(os.environ.get("FROSTLINE_SHOTS", "dist/screens"))
+    path.mkdir(exist_ok=True, parents=True)
+    pix.savev(str(path / (name + ".png")), "png", [], [])
+
+
+def press(key):
+    e = Gdk.Event.new(Gdk.EventType.KEY_PRESS)
+    e.keyval = Gdk.keyval_from_name(key)
+    app.window.emit("key-press-event", e)
     pump()
 
 
@@ -28,36 +43,33 @@ app = Frostline()
 assert app.register(None)
 app.activate()
 pump()
-assert app.window.get_realized()
 assert app.window.get_focus().get_label() == "Watch on YouTube"
-press(app, "Right")
-assert app.window.get_focus().get_label() == "Next"
+capture("home")
+press("Right")
+assert app.window.get_focus().get_accessible().get_name() == "Next film"
 app.window.get_focus().clicked()
-assert app.window.get_focus().get_label() == "Listen on Spotify"
-for name in ("Discover", "Apps", "Settings", "Search"):
-    app.nav[name].clicked()
-    pump()
-    assert app.page == name
+assert app.feature == 1
+press("F2")
+assert app.drawer and len([w for w in Gtk.Window.list_toplevels() if w.get_visible()]) == 1
+for direction in ("Down", "Right", "Up", "Left"):
+    press(direction)
+    assert app.window.get_focus().is_ancestor(app.drawer)
+capture("drawer")
+press("Escape")
+assert not app.drawer and app.frame.get_sensitive()
+app.show_page("Apps")
+capture("apps")
+tiles = [w for w in children(app.body) if isinstance(w, Gtk.Button) and w.get_style_context().has_class("tile")]
+assert len(tiles) == 6 and len({w.get_size_request()[:] for w in tiles}) == 1
+assert len({(w.get_allocated_width(), w.get_allocated_height()) for w in tiles}) == 1
+app.show_page("Settings").clicked()
+assert app.page == "Updates"
+app.show_page("Profiles")
+key = app.profiles.add("Guest")
+app.switch_profile(key)
+assert app.profiles.active == key and app.page == "Home"
+app.show_page("Search").set_text("disney")
 entry = next(w for w in children(app.body) if isinstance(w, Gtk.SearchEntry))
-entry.set_text("disney")
 entry.emit("search-changed")
-results = [w for w in children(app.body) if isinstance(w, Gtk.Button)]
-assert [w.get_accessible().get_name() for w in results] == ["Disney+"]
-entry.set_text("zzzzz")
-entry.emit("search-changed")
-assert any(isinstance(w, Gtk.Label) and "No matching" in w.get_text() for w in children(app.body))
-press(app, "Escape")
-assert app.page == "Home"
-
-
-def test_panel():
-    assert app.dialog.get_title() == "Quick settings"
-    assert sum(isinstance(w, Gtk.Button) for w in children(app.dialog)) >= 8
-    app.dialog.response(Gtk.ResponseType.APPLY)
-    return False
-
-
-GLib.idle_add(test_panel)
-press(app, "F2")
-assert app.page == "Settings"
-print("GTK smoke passed: Home, focus, feature selection, pages, search, back and quick settings")
+assert [w.get_accessible().get_name() for w in children(app.body) if isinstance(w, Gtk.Button)] == ["Disney+"]
+print("TV controls, uniform grid, profile switching and updater entry passed")

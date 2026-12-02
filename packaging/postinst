@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+if [ "$1" = configure ]; then
+    if [ -d /sys/kernel/security/apparmor ] && command -v apparmor_parser >/dev/null; then
+        apparmor_parser -r /etc/apparmor.d/frostline-chromium
+    fi
+    if command -v deb-systemd-helper >/dev/null; then
+        deb-systemd-helper enable frostline-stremio.service >/dev/null
+    fi
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        deb-systemd-invoke restart frostline-stremio.service >/dev/null
+    fi
+fi

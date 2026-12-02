@@ -6,6 +6,8 @@
     <keybind key="F1"><action name="Execute"><command>boxos-home</command></action></keybind>
     <keybind key="XF86HomePage"><action name="Execute"><command>boxos-home</command></action></keybind>
     <keybind key="W-Home"><action name="Execute"><command>boxos-home</command></action></keybind>
+    <keybind key="F2"><action name="Execute"><command>boxos-home --quick</command></action></keybind>
+    <keybind key="Menu"><action name="Execute"><command>boxos-home --quick</command></action></keybind>
     <keybind key="A-F4"><action name="Close"/></keybind>
     <keybind key="XF86AudioRaiseVolume"><action name="Execute"><command>wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+</command></action></keybind>
     <keybind key="XF86AudioLowerVolume"><action name="Execute"><command>wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-</command></action></keybind>

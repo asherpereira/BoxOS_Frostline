@@ -11,6 +11,16 @@ install -Dm644 "$root/packaging/control" "$stage/DEBIAN/control"
 install -d "$lib" "$share/boxos-frostline"
 install -m644 "$root"/shell/*.py "$lib/"
 install -m644 "$root"/shell/{style.css,catalog.json} "$lib/"
+install -d "$lib/art"
+install -m644 "$root"/shell/art/* "$lib/art/"
+install -m755 "$root/shell/updates.py" "$lib/updates.py"
+install -Dm644 "$root/packaging/org.boxos.frostline.update.policy" "$share/polkit-1/actions/org.boxos.frostline.update.policy"
+install -Dm644 "$root/packaging/frostline-chromium.apparmor" "$stage/etc/apparmor.d/frostline-chromium"
+install -Dm644 "$root/session/stremio-browser.json" "$stage/etc/chromium/policies/managed/frostline.json"
+install -Dm644 "$root/session/frostline-stremio.service" "$stage/usr/lib/systemd/system/frostline-stremio.service"
+install -m755 "$root/packaging/postinst" "$stage/DEBIAN/postinst"
+install -Dm644 "$root/docs/ARTWORK.md" "$share/doc/boxos-frostline/ARTWORK.md"
+"$root/scripts/media-runtime" "$stage"
 for script in configure-appliance session ensure-browser; do
     install -m755 "$root/session/$script" "$lib/$script"
 done
@@ -21,4 +31,4 @@ install -Dm644 "$root/session/boxos-browser.service" "$stage/usr/lib/systemd/sys
 for file in "$root"/session/plymouth/*; do
     install -Dm644 "$file" "$share/plymouth/themes/frostline/$(basename "$file")"
 done
-dpkg-deb --root-owner-group --build "$stage" "$dest"
+dpkg-deb -Zxz -z3 --threads-max=2 --root-owner-group --build "$stage" "$dest"

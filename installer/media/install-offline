@@ -10,10 +10,7 @@ printf 'deb [signed-by=/etc/apt/trusted.gpg.d/frostline-media.gpg] file:%s noble
 options=(-o "Dir::Etc::sourcelist=$work/media.list" -o Dir::Etc::sourceparts=-
          -o "Dir::State::lists=$work/lists" -o Acquire::Languages=none)
 apt-get "${options[@]}" update
-apt-get "${options[@]}" -y --no-install-recommends install boxos-frostline firefox "$(cat "$media/frostline/extra-modules")"
-test -x /usr/lib/firefox/firefox || test -x /opt/firefox/firefox || test -x /usr/bin/firefox
-# The installed browser receives updates from Mozilla's signed APT archive.
-install -Dm644 "$media/frostline/mozilla.asc" /etc/apt/keyrings/mozilla.asc
-echo 'deb [signed-by=/etc/apt/keyrings/mozilla.asc] https://packages.mozilla.org/apt mozilla main' > /etc/apt/sources.list.d/mozilla.list
-install -Dm644 "$media/frostline/mozilla.pref" /etc/apt/preferences.d/mozilla
+apt-get "${options[@]}" -y --no-install-recommends install boxos-frostline "$(cat "$media/frostline/extra-modules")"
+test -x /opt/frostline/chromium/chrome
+test -x /opt/frostline/stremio/stremio-runtime
 rm -f /etc/apt/trusted.gpg.d/frostline-media.gpg

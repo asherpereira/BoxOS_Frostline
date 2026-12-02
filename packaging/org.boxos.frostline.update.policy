@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<policyconfig>
+  <action id="org.boxos.frostline.update">
+    <description>Install a verified Frostline update</description>
+    <message>Install the project-approved Frostline release</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>yes</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/boxos-frostline/updates.py</annotate>
+  </action>
+</policyconfig>

@@ -10,7 +10,7 @@ xorriso -osirrox on -indev "$image" \
     -extract /boot/grub/grub.cfg "$work/grub" \
     -extract /autoinstall.yaml "$work/config.yaml" \
     -extract /md5sum.txt "$work/md5sum.txt" \
-    -extract /frostline/boxos-frostline.deb "$work/shell.deb"
+    -extract /pool/main/boxos-frostline.deb "$work/shell.deb"
 grep -q 'Install boxOS Frostline' "$work/grub"
 /usr/bin/python3 - "$work" <<'PY'
 import hashlib
@@ -25,7 +25,7 @@ assert any("/usr/lib/boxos-frostline/configure-appliance" in cmd for cmd in conf
 checksums = {name: checksum for checksum, name in
              (line.split(maxsplit=1) for line in (root / "md5sum.txt").read_text().splitlines())}
 for path, name in (("grub", "./boot/grub/grub.cfg"), ("config.yaml", "./autoinstall.yaml"),
-                   ("shell.deb", "./frostline/boxos-frostline.deb")):
+                   ("shell.deb", "./pool/main/boxos-frostline.deb")):
     assert hashlib.md5((root / path).read_bytes()).hexdigest() == checksums[name]
 PY
 test "$(dpkg-deb -f "$work/shell.deb" Package)" = boxos-frostline

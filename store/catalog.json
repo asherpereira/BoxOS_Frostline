@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "apps": [
+    {
+      "id": "fl-gallery",
+      "version": "1.0.0",
+      "release": "v0.2.0",
+      "name": "Gallery",
+      "description": "Browse photos from your Pictures folder with the remote.",
+      "icon": "folder-pictures-symbolic",
+      "size": 1158,
+      "sha256": "6baf40bdef72c76b39335e4bf837deca65a5ecfffe103045c083c62010699863"
+    },
+    {
+      "id": "fl-timer",
+      "version": "1.0.0",
+      "release": "v0.2.0",
+      "name": "Timer",
+      "description": "Set, pause and resume a full-screen countdown.",
+      "icon": "alarm-symbolic",
+      "size": 1058,
+      "sha256": "daae4eb41136f7e07c300ea60d07dff76a776565759bcd5d8f134a0e2c224fdd"
+    }
+  ]
+}

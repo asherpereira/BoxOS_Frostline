@@ -1,10 +1,21 @@
-Choose one bootable x86-64 installer.
+## Existing installations
 
-| Download | What you need |
-| --- | --- |
-| **[Full ISO · offline installer](https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.1.0-preview.2/BoxOS-Frostline-0.1.0-amd64-Full.iso)** | Contains Ubuntu, the custom Frostline desktop, Firefox and the packages required to install them. Use 4 GiB RAM. |
-| **[Net ISO · tiny network installer](https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.1.0-preview.2/BoxOS-Frostline-0.1.0-amd64-Net.iso)** | Contains the bootloader and network startup script. It fetches its kernel, initrd and the Full payload from this GitHub release over HTTPS, then verifies the Full payload before starting setup. Use 6 GiB RAM, DHCP Ethernet or VM NAT, and disable Secure Boot for this unsigned loader. |
+If you installed 0.1, sign in as the administrator in a text console and run the following commands. This is a one-time upgrade. Your disk, TV account and custom apps are preserved. Chromium uses its own sign-ins.
 
-**For an offline USB**, flash the Full ISO to a spare USB stick (4 GB or larger) as a disk image. Flashing erases that stick. Boot the target PC from it and select the internal drive in setup. Keep the stick to install this version again, even without access to GitHub. The installed home screen and local settings work offline. Streaming and fetching future updates use the Internet.
+```bash
+curl -fLO https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.2.0/boxos-frostline_0.2.0_amd64.deb
+curl -fLO https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.2.0/boxos-frostline_0.2.0_amd64.deb.sha256
+sha256sum -c boxos-frostline_0.2.0_amd64.deb.sha256 && sudo apt install ./boxos-frostline_0.2.0_amd64.deb
+```
 
-**For a VM**, choose x86-64, two CPUs and an empty 24 GiB disk. Attach either ISO as the virtual DVD, then eject it after setup. The similarly named kernel and initrd assets are downloaded automatically by the Net installer. SHA-256 files are available for both ISOs.
+Reboot after the package installs. Future releases can be installed from **Settings → Software updates**. Ubuntu system security updates continue through APT.
+
+## New installations
+
+**[Full ISO](https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.2.0/BoxOS-Frostline-0.2.0-amd64-Full.iso)** installs offline and can be flashed to a reusable USB. Use 4 GiB of RAM and an empty 24 GiB disk for a VM.
+
+**[Tiny Net ISO](https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.2.0/BoxOS-Frostline-0.2.0-amd64-Net.iso)** boots the same installer using GitHub downloads. Use DHCP Ethernet or VM NAT, 6 GiB of RAM, and disable Secure Boot for the unsigned Net loader.
+
+## TV experience
+
+Home features real film art and service marks. The right-side quick settings panel supports D-pad navigation and Back. Add people under **Settings → Household profiles**. **Apps → App Store** downloads Gallery and Timer from this release for the selected profile. Chromium opens each web app in its own kiosk profile. YouTube uses its TV interface and Stremio has a local streaming service.

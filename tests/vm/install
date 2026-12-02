@@ -19,7 +19,7 @@ if [[ $mode == net && -n ${NET_PAYLOAD_DIR:-} ]]; then
     cp "$NET_PAYLOAD_DIR/frostline-netboot.vmlinuz" "$work/vmlinuz"
     cp "$NET_PAYLOAD_DIR/frostline-netboot.initrd" "$work/initrd"
     xorriso -osirrox on -indev "${FULL_MEDIA:?Pass the released Full ISO}" -extract /autoinstall.yaml "$work/production.yaml"
-    boot_args="ip=dhcp iso-url=https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.1.0-preview.2/BoxOS-Frostline-0.1.0-amd64-Full.iso cloud-config-url=/dev/null"
+    boot_args="ip=dhcp iso-url=https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.2.0/BoxOS-Frostline-0.2.0-amd64-Full.iso cloud-config-url=/dev/null"
 else
     xorriso -osirrox on -indev "$image" \
         -extract /casper/vmlinuz "$work/vmlinuz" -extract /casper/initrd "$work/initrd" \

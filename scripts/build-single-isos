@@ -6,8 +6,8 @@ mode=${1:?Use full or net}
 base=$(realpath "${2:?Pass the pinned Ubuntu server ISO}")
 dest=$(realpath -m "${3:-$root/dist}")
 mkdir -p "$dest"
-full=BoxOS-Frostline-0.1.0-amd64-Full.iso
-net=BoxOS-Frostline-0.1.0-amd64-Net.iso
+full=BoxOS-Frostline-0.2.0-amd64-Full.iso
+net=BoxOS-Frostline-0.2.0-amd64-Net.iso
 case $mode in
     net)
         "$root/scripts/prepare-net-payload" "$dest/$full" "$dest"

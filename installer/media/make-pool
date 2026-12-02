@@ -7,22 +7,16 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 aptroot="$work/apt"
 pool="$media/pool/main"
 mkdir -p "$aptroot"/{lists/partial,archives/partial,empty} "$pool" "$media/frostline"
-curl -fsSL --retry 3 https://packages.mozilla.org/apt/repo-signing-key.gpg -o "$media/frostline/mozilla.asc"
-fpr=$(gpg --batch --show-keys --with-colons "$media/frostline/mozilla.asc" | awk -F: '$1=="fpr" && !seen++ {print $10}')
-test "$fpr" = 35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3
-cp "$root/installer/media/mozilla.pref" "$media/frostline"
 cat > "$aptroot/sources.list" <<SOURCES
 deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble main restricted universe
 deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble-updates main restricted universe
 deb [arch=amd64 signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://security.ubuntu.com/ubuntu noble-security main restricted universe
-deb [arch=amd64 signed-by=$media/frostline/mozilla.asc] https://packages.mozilla.org/apt mozilla main
 SOURCES
 cat > "$aptroot/config" <<CONFIG
 Dir::Etc::parts "$aptroot/empty";
 Dir::Etc::main "/dev/null";
 Dir::Etc::sourcelist "$aptroot/sources.list";
 Dir::Etc::sourceparts "$aptroot/empty";
-Dir::Etc::preferences "$media/frostline/mozilla.pref";
 Dir::Etc::preferencesparts "$aptroot/empty";
 Dir::State::status "$aptroot/status";
 Dir::State::lists "$aptroot/lists";
@@ -36,7 +30,11 @@ Acquire::Languages "none";
 CONFIG
 # The Ubuntu source layer contains the complete dpkg status of the installed base.
 unsquashfs -cat "$media/casper/ubuntu-server-minimal.ubuntu-server.squashfs" var/lib/dpkg/status > "$aptroot/status"
-"$root/scripts/package" "$media/frostline/boxos-frostline.deb"
+if [[ -n ${FROSTLINE_PACKAGE:-} ]]; then
+    install -m644 "$FROSTLINE_PACKAGE" "$media/frostline/boxos-frostline.deb"
+else
+    "$root/scripts/package" "$media/frostline/boxos-frostline.deb"
+fi
 (
     export APT_CONFIG="$aptroot/config"
     apt-get update
@@ -45,7 +43,7 @@ unsquashfs -cat "$media/casper/ubuntu-server-minimal.ubuntu-server.squashfs" var
     echo "${kernel/linux-image-/linux-modules-extra-}" > "$media/frostline/extra-modules"
     for boot in grub-pc grub-efi-amd64; do
         apt-get --download-only --no-install-recommends -y install "$boot" \
-            efibootmgr linux-image-virtual "$(cat "$media/frostline/extra-modules")" firefox "$media/frostline/boxos-frostline.deb"
+            efibootmgr linux-image-virtual "$(cat "$media/frostline/extra-modules")" "$media/frostline/boxos-frostline.deb"
     done
     apt-get --download-only --no-install-recommends -y install shim-signed grub-efi-amd64-signed
     # The Ubuntu installer may request these independently on BIOS or UEFI.
@@ -53,7 +51,7 @@ unsquashfs -cat "$media/casper/ubuntu-server-minimal.ubuntu-server.squashfs" var
         grub-efi-amd64 grub-efi-amd64-bin grub-efi-amd64-signed shim-signed efibootmgr)
 )
 mv "$aptroot"/archives/*.deb "$pool/"
-cp "$media/frostline/boxos-frostline.deb" "$pool/"
+mv "$media/frostline/boxos-frostline.deb" "$pool/boxos-frostline.deb"
 for component in main restricted; do
     mkdir -p "$media/dists/noble/$component/binary-amd64"
 done
