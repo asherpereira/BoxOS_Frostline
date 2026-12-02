@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           sudo apt-get update
-          sudo apt-get install -y python3-gi python3-gi-cairo gir1.2-gtk-3.0 fonts-roboto xvfb xauth dbus-x11
+          sudo apt-get install -y python3-gi python3-gi-cairo gir1.2-gtk-3.0 fonts-roboto xvfb xauth dbus-x11 auditd strace
           /usr/bin/python3 -m unittest discover -s tests -v
           scripts/package-store dist --check
           xvfb-run -a -s '-screen 0 1280x720x24' dbus-run-session -- /usr/bin/python3 tests/shell_smoke.py
@@ -31,8 +31,9 @@ jobs:
           sudo cp -a "$RUNNER_TEMP/browser-stage/opt/frostline/chromium" /opt/frostline/
           sudo chown -R root:root /opt/frostline/chromium
           sudo apparmor_parser -r packaging/frostline-chromium.apparmor
+          sudo service auditd start || true
           sudo useradd -m -s /bin/bash tvcheck
-          sudo -u tvcheck -H mkdir -p /home/tvcheck/.cache/frostline/check
+          sudo -u tvcheck -H mkdir -p /home/tvcheck/.cache/frostline/check "/home/tvcheck/.config/chromium/Crash Reports"
           since=$(date --iso-8601=seconds)
           set +e
           timeout -k 4 35 sudo -u tvcheck -H /opt/frostline/chromium/chrome --no-first-run --headless --disable-gpu --disable-dev-shm-usage --user-data-dir=/home/tvcheck/.cache/frostline/check --dump-dom 'data:text/html,<title>Frostline-browser-ready</title>' > "$RUNNER_TEMP/page" 2> "$RUNNER_TEMP/browser-log"
@@ -41,6 +42,10 @@ jobs:
           if [[ $result != 0 ]] || ! grep -Fq '<title>Frostline-browser-ready</title>' "$RUNNER_TEMP/page"; then
             cat "$RUNNER_TEMP/browser-log"
             sudo journalctl -k --since "$since" --no-pager | grep -F 'frostline-chromium' | tail -100 || true
+            sudo grep -F frostline-chromium /var/log/audit/audit.log | tail -120 || true
+            sudo dmesg | grep -F frostline-chromium | tail -90 || true
+            sudo -u tvcheck -H timeout -k 2 8 strace -f -s 130 -o /tmp/frostline-browser.trace /opt/frostline/chromium/chrome --headless --disable-gpu --disable-dev-shm-usage --no-first-run --user-data-dir=/home/tvcheck/.cache/frostline/check --dump-dom about:blank >/dev/null 2>&1 || true
+            sudo grep -E 'EACCES|EPERM' /tmp/frostline-browser.trace | tail -85 || true
             exit 1
           fi
       - uses: actions/upload-artifact@v4
