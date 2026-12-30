@@ -14,12 +14,14 @@ fetch() {
         mv "$tmp" "$path"
     fi
 }
-ver=158.0.8127.88-1
+ver=159.0.8154.112-1
 browser="$cache/chromium-$ver.tar.xz"
 stremio="$cache/stremio-0.1.22.deb"
-fetch "$browser" 96e14c5b5d89fb64730b7d1a42f5df7c9c1f5f863661a97c5db3a84c6d1c4dc6 "https://github.com/ungoogled-software/ungoogled-chromium-portablelinux/releases/download/$ver/ungoogled-chromium-${ver}-x86_64_linux.tar.xz"
+fetch "$browser" d80a20197637712e6d93d28803e7dc24fff72e567571284d6c6c5a5f3bceff1c "https://github.com/ungoogled-software/ungoogled-chromium-portablelinux/releases/download/$ver/ungoogled-chromium-${ver}-x86_64_linux.tar.xz"
 fetch "$stremio" fcbab342fcd8990312b400698ae85f9c87aed0326a0da0168c1ddba18c39a415 https://github.com/Stremio/stremio-service/releases/download/v0.1.22/stremio-service_amd64.deb
 tar xJf "$browser" --strip-components=1 --exclude='*/chromedriver' -C "$dest/opt/frostline/chromium"
+# Chromium uses unprivileged namespaces. Keep every bundled binary ordinary.
+chmod -R u-s,g-s "$dest/opt/frostline/chromium"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 dpkg-deb -x "$stremio" "$tmp"

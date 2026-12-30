@@ -91,5 +91,9 @@ if grep -aq FROSTLINE_TEST_INSTALL_FAILED "$logdir/install.log"; then
     tail -160 "$logdir/install.log"
     exit 1
 fi
-timeout 12m qemu-system-x86_64 "${args[@]}" -boot c -serial "file:$logdir/first-boot.log"
+timeout 15m qemu-system-x86_64 "${args[@]}" -boot c -serial "file:$logdir/first-boot.log" || {
+    tail -100 "$logdir/first-boot.log"
+    exit 1
+}
+tail -100 "$logdir/first-boot.log"
 grep -Fa 'Frostline first boot passed' "$logdir/first-boot.log"

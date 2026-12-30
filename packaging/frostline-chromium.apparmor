@@ -12,6 +12,13 @@ profile frostline-chromium /opt/frostline/chromium/chrome flags=(attach_disconne
   include <abstractions/dbus-session-strict>
   include <abstractions/ssl_certs>
   userns,
+  # The unprivileged browser sets up its UID/GID maps and chroot in a
+  # fresh user namespace. AppArmor also mediates those namespace-local
+  # capabilities. The package grants no file capabilities or setuid bit.
+  capability sys_admin,
+  capability sys_chroot,
+  capability setuid,
+  capability setgid,
   network inet stream,
   network inet dgram,
   network inet6 stream,

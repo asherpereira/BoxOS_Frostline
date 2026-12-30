@@ -1,0 +1,33 @@
+name: Verify a saved Full USB offline in 2035
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/offline-usb.yml]
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 6568db670f06e0a852c6b7a25c0a69c7cb2b23ec
+          persist-credentials: false
+      - name: Download and verify the archived release on the host
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils xorriso python3-yaml seabios
+          gh release download v0.1.0-preview.2 -p '*-Full.iso*'
+          sha256sum -c *-Full.iso.sha256
+      - name: Install from a read-only USB to a blank disk with the network removed
+        run: sudo tests/vm/install *-Full.iso offline-usb
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-usb-2035
+          path: dist/vm-logs/
+          retention-days: 14

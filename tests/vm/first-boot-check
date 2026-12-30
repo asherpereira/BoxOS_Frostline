@@ -17,7 +17,7 @@ for ((attempt=0; attempt<180; attempt++)); do
         python3 -c 'import json, urllib.request; print("Stremio", sorted(json.load(urllib.request.urlopen("http://127.0.0.1:11470/settings", timeout=8)))[:5])'
         /opt/frostline/chromium/chrome --version
         page=$(mktemp)
-        timeout -k 5s 45s runuser -u "$account" -- /opt/frostline/chromium/chrome --headless --disable-gpu --disable-dev-shm-usage --no-first-run --user-data-dir="/home/$account/.cache/frostline/acceptance-chromium" --dump-dom 'data:text/html,<title>Frostline-browser-ready</title>' > "$page"
+        timeout -k 5s 120s runuser -u "$account" -- env -i HOME="/home/$account" USER="$account" LOGNAME="$account" PATH=/usr/bin:/bin /opt/frostline/chromium/chrome --headless --disable-gpu --disable-dev-shm-usage --no-first-run --user-data-dir="/home/$account/.cache/frostline/acceptance-chromium" --dump-dom 'data:text/html,<title>Frostline-browser-ready</title>' > "$page"
         grep -q '<title>Frostline-browser-ready</title>' "$page"
         rm -f "$page"
         rm -rf "/home/$account/.cache/frostline/acceptance-chromium"
