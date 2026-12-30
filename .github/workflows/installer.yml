@@ -44,7 +44,7 @@ jobs:
           sudo install -m644 "$RUNNER_TEMP/package/usr/lib/boxos-frostline/launcher.py" tests/kiosk_smoke.py /opt/frostline/
           sudo useradd -m -s /bin/bash tvcheck
           sudo -u tvcheck -H install -m600 /dev/null /home/tvcheck/.Xauthority
-          sudo -u tvcheck -H mkdir -m700 /home/tvcheck/{.config,.cache}
+          sudo -u tvcheck -H mkdir -p -m700 /home/tvcheck/{.config,.cache}
           runtime=/run/user/$(id -u tvcheck)
           sudo install -d -m700 -o tvcheck -g tvcheck "$runtime"
           cd /opt/frostline
