@@ -60,6 +60,9 @@ ai["late-commands"] += [
     "install -d /target/opt/frostline-test",
     "cp /run/frostline-test/first-boot-check /target/opt/frostline-test/",
     "cp /run/frostline-test/first-boot-check.service /target/etc/systemd/system/",
+    # The verification service writes its verdict to ttyS0. A login prompt
+    # can reset that terminal while the browser check is still running.
+    "curtin in-target -- systemctl mask serial-getty@ttyS0.service",
     "curtin in-target -- systemctl enable first-boot-check.service",
 ]
 (work / "seed/user-data").write_text("#cloud-config\n" + yaml.safe_dump(cfg))

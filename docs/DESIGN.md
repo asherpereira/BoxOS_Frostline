@@ -60,6 +60,19 @@ Promote the checked package by committing `updates/stable.json` on the default b
 
 0.1 users bootstrap the package once using the administrator instructions in the README. APT handles the Ubuntu base system separately. The app-store feed and OS update feed have independent schemas, versions and privilege levels.
 
+## 0.2.0 release verification
+
+The [published 0.2.0 release](https://github.com/asherpereira/BoxOS_Frostline/releases/tag/v0.2.0) was built from [5c5d464](https://github.com/asherpereira/BoxOS_Frostline/commit/5c5d464d972c9c9bce6cfc1b5ee58a037953e996) on 30 December 2026. Use the assets on that release for an installation. The [stable feed](../updates/stable.json) identifies the Debian package by version and SHA-256.
+
+* The [release job](https://github.com/asherpereira/BoxOS_Frostline/actions/runs/52731835815) passed the offline USB boot checks under BIOS and UEFI. QEMU installed Full with networking disabled and booted the installed disk with the media detached. The guest checked the Home window under the TV account, the Stremio settings endpoint and a page rendered by Chromium.
+* The same job booted the 3 MiB Net ISO with BIOS and UEFI and reached the downloaded kernel and initrd. A separate automated installation used those boot components to fetch and verify the published Full ISO. Both installed guests reported `Frostline first boot passed for boxos-tv`.
+* The [graphical kiosk check](https://github.com/asherpereira/BoxOS_Frostline/actions/runs/52733282167) launched the packaged browser through the Frostline launcher on an isolated Openbox display. JavaScript changed the window title and a second launch reused the browser process. This run also passed 13 unit tests and the GTK navigation check.
+* The [upgrade check](https://github.com/asherpereira/BoxOS_Frostline/actions/runs/52733986208) extracted 0.1.0 from the Preview 2 ISO, installed it in a disposable Ubuntu 24.04 container, applied the published update, checked that the shortcuts file survived and confirmed the updater reported no newer version.
+
+Chromium 159.0.8154.112-1 runs as the ordinary TV user. Its AppArmor profile permits the operations needed to set up Chromium's own user namespace and chroot. The package removes setuid and setgid bits from the browser bundle. Keep the headless and graphical checks when updating the browser or its profile.
+
+The next acceptance pass needs a physical PC, a remote and provider accounts. Check HDMI output and audio, hardware decode, remote pairing and reconnect, and actual playback including DRM, resolution and audio sync.
+
 ## Maintainer checks
 
 | Check | Evidence |

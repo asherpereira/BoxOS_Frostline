@@ -4,10 +4,13 @@ set -eu
 account=$(cat /var/lib/boxos-frostline/tv-account)
 for ((attempt=0; attempt<180; attempt++)); do
     if runuser -u "$account" -- env DISPLAY=:0 XAUTHORITY="/home/$account/.Xauthority" wmctrl -l 2>/dev/null | grep -Fq 'boxOS Frostline'; then
+        # Keep child processes off the verdict channel until the probe exits.
         exec > /dev/ttyS0 2>&1
+        browser_log=$(mktemp)
         failed() {
             trap - ERR
             echo FROSTLINE_RUNTIME_CHECK_FAILED
+            tail -50 "$browser_log" || true
             journalctl -k -b --no-pager | grep -F frostline-chromium | tail -80 || true
             systemctl --no-block poweroff
             exit 1
@@ -17,9 +20,15 @@ for ((attempt=0; attempt<180; attempt++)); do
         python3 -c 'import json, urllib.request; print("Stremio", sorted(json.load(urllib.request.urlopen("http://127.0.0.1:11470/settings", timeout=8)))[:5])'
         /opt/frostline/chromium/chrome --version
         page=$(mktemp)
-        timeout -k 5s 120s runuser -u "$account" -- env -i HOME="/home/$account" USER="$account" LOGNAME="$account" PATH=/usr/bin:/bin /opt/frostline/chromium/chrome --headless --disable-gpu --disable-dev-shm-usage --no-first-run --user-data-dir="/home/$account/.cache/frostline/acceptance-chromium" --dump-dom 'data:text/html,<title>Frostline-browser-ready</title>' > "$page"
+        timeout -k 5s 120s runuser -u "$account" -- env -i \
+            HOME="/home/$account" USER="$account" LOGNAME="$account" PATH=/usr/bin:/bin \
+            XDG_RUNTIME_DIR="/run/user/$(id -u "$account")" \
+            DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u "$account")/bus" \
+            /opt/frostline/chromium/chrome --headless --disable-gpu --disable-dev-shm-usage \
+            --no-first-run --user-data-dir="/home/$account/.cache/frostline/acceptance-chromium" \
+            --dump-dom 'data:text/html,<title>Frostline-browser-ready</title>' > "$page" 2> "$browser_log"
         grep -q '<title>Frostline-browser-ready</title>' "$page"
-        rm -f "$page"
+        rm -f "$page" "$browser_log"
         rm -rf "/home/$account/.cache/frostline/acceptance-chromium"
         echo "Frostline first boot passed for $account"
         systemctl --no-block poweroff
