@@ -43,9 +43,14 @@ jobs:
           sudo apparmor_parser -r "$RUNNER_TEMP/package/etc/apparmor.d/frostline-chromium"
           sudo install -m644 "$RUNNER_TEMP/package/usr/lib/boxos-frostline/launcher.py" tests/kiosk_smoke.py /opt/frostline/
           sudo useradd -m -s /bin/bash tvcheck
-          sudo -u tvcheck -H touch /home/tvcheck/.Xauthority
+          sudo -u tvcheck -H install -m600 /dev/null /home/tvcheck/.Xauthority
+          sudo -u tvcheck -H mkdir -m700 /home/tvcheck/{.config,.cache}
+          runtime=/run/user/$(id -u tvcheck)
+          sudo install -d -m700 -o tvcheck -g tvcheck "$runtime"
           cd /opt/frostline
-          sudo -u tvcheck -H timeout -k 5s 90s xvfb-run -a -f /home/tvcheck/.Xauthority -s '-screen 0 1280x720x24' dbus-run-session -- /usr/bin/python3 kiosk_smoke.py
+          trap 'sudo journalctl -k --no-pager | grep frostline-chromium | tail -60 || true' ERR
+          sudo -u tvcheck -- env -i HOME=/home/tvcheck USER=tvcheck LOGNAME=tvcheck PATH=/usr/bin:/bin XDG_RUNTIME_DIR="$runtime" \
+            timeout -k 5s 90s xvfb-run -a -f /home/tvcheck/.Xauthority -s '-screen 0 1280x720x24' dbus-run-session -- /usr/bin/python3 kiosk_smoke.py
       - name: Assemble and inspect BIOS and UEFI installer
         run: |
           sudo env FROSTLINE_PACKAGE="$PWD/dist/boxos-frostline.deb" scripts/build-iso
