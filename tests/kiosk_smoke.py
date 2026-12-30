@@ -7,11 +7,14 @@ from launcher import AppWindows, find_browser
 
 
 def wait_for_window_manager():
+    # Openbox advertises its name before its X11 client list is available.
+    # Wait for the same query the launcher will use on its first activation.
     for _ in range(100):
-        if subprocess.run(["wmctrl", "-m"], capture_output=True).returncode == 0:
+        result = subprocess.run(["wmctrl", "-lxp"], capture_output=True, text=True)
+        if result.returncode == 0:
             return
         time.sleep(.1)
-    raise RuntimeError("Openbox did not take over the display")
+    raise RuntimeError(f"Openbox window list unavailable: {result.stderr}")
 
 
 def check_kiosk():
