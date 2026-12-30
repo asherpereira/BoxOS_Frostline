@@ -28,7 +28,7 @@ jobs:
           docker run --rm -v "$PWD:/src:ro" ubuntu:24.04 bash -euc '
             export DEBIAN_FRONTEND=noninteractive
             apt-get update -qq
-            apt-get install -y --no-install-recommends /src/dist/upgrade/old.deb
+            apt-get install -y --no-install-recommends ca-certificates /src/dist/upgrade/old.deb
             mkdir -p /home/tv/.config/boxos-frostline
             echo example > /home/tv/.config/boxos-frostline/apps.json
             current=$(dpkg-query -W -f=\${Version} boxos-frostline)

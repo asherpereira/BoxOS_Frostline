@@ -34,7 +34,7 @@ The Settings shortcut is under the quick-settings button at the top right. Home,
 
 ### Upgrade an existing 0.1 installation
 
-0.1 predates the Settings updater. When the 0.2 release package is available, open a text console with **Ctrl+Alt+F3**, sign in as the administrator created during setup, and run the following. The package carries Chromium and Stremio. APT may download additional Ubuntu dependencies. Existing web shortcuts carry over into the Home profile. Streaming services will ask you to sign in again in Chromium.
+For the one-time upgrade from 0.1 to [0.2.0](https://github.com/asherpereira/BoxOS_Frostline/releases/tag/v0.2.0), open a text console with **Ctrl+Alt+F3**, sign in as the administrator created during setup, and run the following. The package carries Chromium and Stremio. APT may download additional Ubuntu dependencies. Existing web shortcuts carry over into the Home profile. Streaming services will ask you to sign in again in Chromium.
 
 ```bash
 tag=https://github.com/asherpereira/BoxOS_Frostline/releases/download/v0.2.0
