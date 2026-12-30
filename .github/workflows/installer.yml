@@ -25,7 +25,7 @@ jobs:
       - name: Install build and test tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xorriso dpkg-dev squashfs-tools apt-utils initramfs-tools-core cpio fonts-roboto python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-yaml xvfb xauth dbus-x11
+          sudo apt-get install -y --no-install-recommends xorriso dpkg-dev squashfs-tools apt-utils initramfs-tools-core cpio fonts-roboto python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-yaml xvfb xauth dbus-x11 openbox wmctrl
       - name: Test TV shell
         run: |
           /usr/bin/python3 -m unittest discover -s tests -v
@@ -35,6 +35,17 @@ jobs:
           scripts/package-store dist --check
           scripts/package
           apt-get -s --no-install-recommends install "$PWD/dist/boxos-frostline.deb"
+      - name: Launch and resume the packaged Chromium kiosk under Openbox
+        run: |
+          dpkg-deb -x dist/boxos-frostline.deb "$RUNNER_TEMP/package"
+          sudo install -d /opt/frostline
+          sudo cp -r "$RUNNER_TEMP/package/opt/frostline/chromium" /opt/frostline/
+          sudo apparmor_parser -r "$RUNNER_TEMP/package/etc/apparmor.d/frostline-chromium"
+          sudo install -m644 "$RUNNER_TEMP/package/usr/lib/boxos-frostline/launcher.py" tests/kiosk_smoke.py /opt/frostline/
+          sudo useradd -m -s /bin/bash tvcheck
+          sudo -u tvcheck -H touch /home/tvcheck/.Xauthority
+          cd /opt/frostline
+          sudo -u tvcheck -H timeout -k 5s 90s xvfb-run -a -f /home/tvcheck/.Xauthority -s '-screen 0 1280x720x24' dbus-run-session -- /usr/bin/python3 kiosk_smoke.py
       - name: Assemble and inspect BIOS and UEFI installer
         run: |
           sudo env FROSTLINE_PACKAGE="$PWD/dist/boxos-frostline.deb" scripts/build-iso
